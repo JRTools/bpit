@@ -4,6 +4,7 @@ namespace App\Learning;
 
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ExerciseInput
 {
@@ -13,6 +14,7 @@ class ExerciseInput
         return [
             'id' => ['required', 'string', 'max:80', 'regex:/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/'],
             'track' => ['present', 'nullable', Rule::in(array_keys(config('learning.tracks')))],
+            'exam_section' => ['sometimes', 'nullable', 'integer', Rule::in(array_keys(ExamStructure::areas()))],
             'position' => ['required', 'integer', 'between:0,65535'],
             'content' => ['required', 'array:title,prompt,goal,reference,reference_url,case,explanation,example,hint,criteria,solution'],
             'content.title' => ['required', 'string', 'max:255'],
@@ -38,6 +40,17 @@ class ExerciseInput
     public static function row(array $data): array
     {
         $exercise = Validator::validate($data, self::rules());
+        $exercise['exam_section'] = isset($exercise['exam_section'])
+            ? (int) $exercise['exam_section']
+            : ExamStructure::areaForTrack($exercise['track']);
+
+        $requiredTrack = ExamStructure::areas()[$exercise['exam_section']]['track'] ?? null;
+        if ($requiredTrack !== null && $requiredTrack !== $exercise['track']) {
+            throw ValidationException::withMessages([
+                'exam_section' => 'Der Spezialisierungsbereich muss zur Vertiefung der Lerneinheit passen.',
+            ]);
+        }
+
         $exercise['content'] = json_encode($exercise['content'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 
         return $exercise;

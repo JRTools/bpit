@@ -3,7 +3,7 @@ import { Head, Link } from '@inertiajs/vue3';
 
 defineProps<{
     exercises: {
-        data: { id: string; title: string; area: string; published: boolean }[];
+        data: { id: string; title: string; area: string; examArea: string | null; published: boolean }[];
         prev_page_url: string | null;
         next_page_url: string | null;
         current_page: number;
@@ -33,7 +33,7 @@ defineOptions({
                       class="flex flex-wrap items-center justify-between gap-3 p-5 hover:bg-muted/60">
                     <div class="space-y-1">
                         <p class="font-medium">{{ unit.title }}</p>
-                        <p class="text-sm text-muted-foreground">{{ unit.area }}</p>
+                        <p class="text-sm text-muted-foreground">{{ unit.area }} · {{ unit.examArea ?? "Ohne Prüfungsbereich" }}</p>
                     </div>
                     <span class="rounded-full border px-3 py-1 text-xs"
                           :class="unit.published ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'">

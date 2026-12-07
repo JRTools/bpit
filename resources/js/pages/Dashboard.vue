@@ -6,6 +6,7 @@ import ExerciseDraft, { type LearningExercise } from '@/components/ExerciseDraft
 const props = defineProps<{
     tracks: Record<string, string>;
     activeTrack: string | null;
+    examParts: { id: string; title: string; section: number; areas: { section: number; title: string }[] }[];
     exercises: Record<string, LearningExercise>;
     answers: Record<string, string>;
 }>();
@@ -13,9 +14,17 @@ const props = defineProps<{
 defineOptions({ layout: { breadcrumbs: [{ title: 'Lernpfad', href: '/dashboard' }] } });
 
 const selection = useForm({ track: props.activeTrack ?? '' });
-const specializationPath = computed(() => Object.entries(props.exercises)
-    .filter(([, exercise]) => exercise.track !== null && exercise.track === props.activeTrack));
-const nextSpecializationUnit = computed(() => specializationPath.value
+const groupedExercises = computed(() => {
+    const groups: Record<number, [string, LearningExercise][]> = {};
+    for (const [id, exercise] of Object.entries(props.exercises)) {
+        if (exercise.exam_section !== null) {
+            (groups[exercise.exam_section] ??= []).push([id, exercise]);
+        }
+    }
+    return groups;
+});
+const nextExercise = computed(() => props.examParts
+    .flatMap(part => part.areas.flatMap(area => groupedExercises.value[area.section] ?? []))
     .find(([id]) => !props.answers[id]?.trim()));
 </script>
 
@@ -43,28 +52,38 @@ const nextSpecializationUnit = computed(() => specializationPath.value
             <p v-if="selection.errors.track" role="alert">{{ selection.errors.track }}</p>
         </form>
 
-        <nav v-if="specializationPath.length" aria-labelledby="specialization-path" class="space-y-3 rounded-xl border bg-card p-5">
-            <h2 id="specialization-path" class="text-xl font-semibold">{{ activeTrack ? tracks[activeTrack] : "" }}</h2>
-            <ol class="list-decimal space-y-2 pl-6">
-                <li v-for="[id, exercise] in specializationPath" :key="id">
-                    <a :href="'#unit-' + id" class="underline underline-offset-4">{{ exercise.title }}</a>
-                    <span v-if="answers[id]?.trim()" class="ml-2 text-sm text-muted-foreground">Entwurf gespeichert</span>
-                </li>
-            </ol>
-            <a v-if="nextSpecializationUnit" :href="'#unit-' + nextSpecializationUnit[0]"
-               class="inline-block rounded-md bg-primary px-4 py-2 text-primary-foreground">
-                Empfohlene Einheit öffnen
+        <nav aria-label="Prüfungsteile" class="flex flex-wrap gap-2">
+            <a v-for="part in examParts" :key="part.id" :href="'#' + part.id"
+               class="rounded-md border px-3 py-2 text-sm hover:bg-muted">
+                {{ part.title }}
             </a>
         </nav>
 
-        <section class="space-y-4" aria-labelledby="exercises">
-            <h2 id="exercises" class="text-xl font-semibold">Verfügbare Fallaufgaben</h2>
-            <p v-if="activeTrack && !Object.values(exercises).some(exercise => exercise.track === activeTrack)"
-               class="text-muted-foreground">Für diese Vertiefung sind noch keine Fallaufgaben veröffentlicht.</p>
-            <ExerciseDraft v-for="(exercise, id) in exercises" :key="id"
-                           :id="String(id)" :exercise="exercise"
-                           :area="exercise.track ? tracks[exercise.track] : 'Gemeinsame Inhalte'"
-                           :saved-answer="answers[id] ?? ''" />
+        <a v-if="nextExercise" :href="'#unit-' + nextExercise[0]"
+           class="inline-block rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">
+            Empfohlene Einheit öffnen
+        </a>
+
+        <section v-for="part in examParts" :id="part.id" :key="part.id" class="scroll-mt-24 space-y-3"
+                 :aria-labelledby="'heading-' + part.id">
+            <h2 :id="'heading-' + part.id" class="text-xl font-semibold">{{ part.title }}</h2>
+            <p v-if="part.areas.length === 0" class="text-sm text-muted-foreground">
+                Wähle eine Vertiefung, um den zugehörigen Prüfungsbereich zu sehen.
+            </p>
+            <details v-for="area in part.areas" :key="area.section"
+                     :open="Boolean(groupedExercises[area.section]?.length)"
+                     class="rounded-xl border bg-card p-4">
+                <summary class="cursor-pointer font-medium">{{ area.title }}</summary>
+                <div class="mt-4 space-y-4">
+                    <p v-if="!groupedExercises[area.section]?.length" class="text-sm text-muted-foreground">
+                        Für diesen Prüfungsbereich sind noch keine Lerneinheiten veröffentlicht.
+                    </p>
+                    <ExerciseDraft v-for="[id, exercise] in groupedExercises[area.section]" :key="id"
+                                   :id="id" :exercise="exercise"
+                                   :area="exercise.track ? tracks[exercise.track] : 'Gemeinsame Inhalte'"
+                                   :saved-answer="answers[id] ?? ''" />
+                </div>
+            </details>
         </section>
     </main>
 </template>

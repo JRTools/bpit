@@ -97,6 +97,8 @@ Der MCP-Server nutzt Streamable HTTP unter `https://<BPIT-Domain>/mcp/learning-c
 | `save_learning_exercise` | Entwurf anlegen oder Inhalt einer Einheit ersetzen |
 | `set_exercise_publication` | Einheit im Lernpfad freigeben oder ausblenden |
 
+Der Lernpfad verwendet die vier Prüfungsteile aus § 3 BAProITFPrV und die Prüfungsbereiche der §§ 8 bis 18. Die aktive Vertiefung bestimmt den passenden Spezialisierungsbereich. Gemeinsame und vertiefungsspezifische Aufgaben können in den übrigen Prüfungsbereichen erscheinen. Die Zuordnung erfolgt im Admin-Review oder über das MCP-Feld `exam_section`.
+
 Neue Einheiten starten als Entwürfe. Änderungen an einer bereits veröffentlichten Einheit werden direkt sichtbar. Beim Ausblenden bleiben Nutzerantworten erhalten. Verwende eine neue Einheit-ID für fachlich grundlegend geänderte Aufgaben.
 
 ### Upgrade eines bestehenden Deployments

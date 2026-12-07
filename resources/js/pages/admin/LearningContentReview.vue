@@ -7,6 +7,7 @@ const props = defineProps<{
     area: string;
     published: boolean;
     revision: string;
+    examAreas: { section: number; title: string }[];
     exercise: LearningExercise;
 }>();
 
@@ -14,11 +15,17 @@ defineOptions({
     layout: { breadcrumbs: [{ title: 'Inhalte prüfen', href: '/admin/learning-content' }] },
 });
 
-const publication = useForm({ published: props.published, revision: props.revision });
+const publication = useForm({
+    published: props.published,
+    revision: props.revision,
+    exam_section: props.exercise.exam_section,
+});
 
-function togglePublication() {
-    publication.published = !props.published;
+function setPublication(published: boolean) {
+    publication.published = published;
     publication.revision = props.revision;
+    publication.transform(({ exam_section, ...data }) =>
+        exam_section === null ? data : { ...data, exam_section });
     publication.patch('/admin/learning-content/' + props.id + '/publication', { preserveScroll: true });
 }
 </script>
@@ -75,7 +82,22 @@ function togglePublication() {
                 <p v-else>{{ exercise.reference }}</p>
             </section>
         </article>
-        <form class="space-y-2" @submit.prevent="togglePublication">
+        <form class="space-y-2" @submit.prevent="setPublication(!published)">
+            <label for="exam-section" class="block font-medium">Prüfungsbereich</label>
+            <select id="exam-section" v-model="publication.exam_section" class="block w-full rounded-md border bg-background p-2">
+                <option :value="null" disabled>Prüfungsbereich wählen</option>
+                <option v-for="area in examAreas" :key="area.section" :value="area.section">
+                    § {{ area.section }} · {{ area.title }}
+                </option>
+            </select>
+            <p v-if="publication.errors.exam_section" role="alert" class="text-sm text-destructive">
+                {{ publication.errors.exam_section }}
+            </p>
+            <button v-if="publication.exam_section !== exercise.exam_section" type="button"
+                    class="mr-2 rounded-md border bg-background px-4 py-2 disabled:opacity-50"
+                    :disabled="publication.processing" @click="setPublication(published)">
+                Zuordnung speichern
+            </button>
             <button type="submit" class="rounded-md px-4 py-2 disabled:opacity-50"
                     :class="published ? 'border bg-background' : 'bg-primary text-primary-foreground'"
                     :disabled="publication.processing">
@@ -85,7 +107,7 @@ function togglePublication() {
                 {{ publication.errors.revision }}
             </p>
             <p v-else-if="publication.recentlySuccessful" role="status" class="text-sm">
-                {{ published ? 'Die Einheit ist jetzt im Lernpfad sichtbar.' : 'Die Einheit ist jetzt ausgeblendet.' }}
+                Änderung gespeichert.
             </p>
         </form>
     </main>

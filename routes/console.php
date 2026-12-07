@@ -36,13 +36,15 @@ Artisan::command('bpit:import-exercises {file : JSON-Datei nach dem bisherigen L
             }
 
             $track = \Illuminate\Support\Arr::pull($item, 'track');
+            $section = \Illuminate\Support\Arr::pull($item, 'exam_section');
             $row = \App\Learning\ExerciseInput::row([
                 'id' => $id,
                 'track' => $track,
+                'exam_section' => $section ?? ($id === 'project-objective-v1' && $track === null ? 13 : null),
                 'position' => count($exercises) + 1,
                 'content' => $item,
             ]);
-            $exercises[] = [...$row, 'published' => (bool) $this->option('publish')];
+            $exercises[] = [...$row, 'published' => (bool) $this->option('publish') && $row['exam_section'] !== null];
         }
     } catch (\Illuminate\Contracts\Filesystem\FileNotFoundException|\JsonException|\InvalidArgumentException|\Illuminate\Validation\ValidationException $exception) {
         $this->error($exception->getMessage());

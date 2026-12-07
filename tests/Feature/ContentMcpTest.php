@@ -109,6 +109,7 @@ class ContentMcpTest extends TestCase
             'arguments' => [
                 'id' => 'test-unit',
                 'track' => 'common',
+                'exam_section' => 13,
                 'position' => 1,
                 'content' => ['title' => 'Test', 'prompt' => 'Test'],
             ],

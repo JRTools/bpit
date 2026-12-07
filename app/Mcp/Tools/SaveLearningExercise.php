@@ -22,6 +22,7 @@ class SaveLearningExercise extends Tool
             'id' => $schema->string()->description('Stabile ID in Kleinbuchstaben, etwa modul-1-v1.')->required(),
             'track' => $schema->string()->enum([...array_keys(config('learning.tracks')), 'common'])
                 ->description('common steht für gemeinsame Inhalte.')->required(),
+            'exam_section' => $schema->integer()->description('Paragraf des Prüfungsbereichs (§§ 8 bis 18). Bei gemeinsamen Inhalten erforderlich. Ohne Angabe bleibt eine bestehende Zuordnung erhalten.'),
             'position' => $schema->integer()->description('Sortierposition von 0 bis 65535.')->required(),
             'content' => $schema->object([
                 'title' => $schema->string()->required(),
@@ -47,11 +48,22 @@ class SaveLearningExercise extends Tool
             $data['track'] = null;
         }
 
+        if (! array_key_exists('exam_section', $data)) {
+            $id = $request->validate(['id' => ExerciseInput::rules()['id']])['id'];
+            $known = LearningExercise::find($id);
+            if ($known?->track === ($data['track'] ?? null)) {
+                $data['exam_section'] = $known?->exam_section;
+            }
+        }
+
         $row = ExerciseInput::row($data);
+        if ($row['exam_section'] === null) {
+            return Response::make(Response::error('Wähle für diese Lerneinheit einen Prüfungsbereich (exam_section).'));
+        }
         LearningExercise::upsert(
             [[...$row, 'published' => false]],
             ['id'],
-            ['track', 'position', 'content'],
+            ['track', 'exam_section', 'position', 'content'],
         );
 
         return Response::structured(['id' => $row['id'], 'saved' => true]);
