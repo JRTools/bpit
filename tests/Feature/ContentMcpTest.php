@@ -1,0 +1,129 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Passport\Passport;
+use Tests\TestCase;
+
+class ContentMcpTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $key = openssl_pkey_new(['private_key_bits' => 2048]);
+        openssl_pkey_export($key, $privateKey);
+        config([
+            'passport.private_key' => $privateKey,
+            'passport.public_key' => openssl_pkey_get_details($key)['key'],
+        ]);
+    }
+
+    public function test_content_tools_require_an_oauth_admin(): void
+    {
+        $endpoint = '/mcp/learning-content';
+        $message = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'];
+        $headers = ['Accept' => 'application/json, text/event-stream'];
+        $admin = User::factory()->create(['is_admin' => true]);
+        $learner = User::factory()->create();
+
+        $this->actingAs($admin, 'web')->postJson($endpoint, $message, $headers)
+            ->assertUnauthorized();
+
+        $bearer = [...$headers, 'Authorization' => 'Bearer test-token'];
+        Passport::actingAs($learner, ['mcp:use']);
+        $this->postJson($endpoint, $message, $bearer)->assertForbidden();
+
+        Passport::actingAs($admin, []);
+        $this->postJson($endpoint, $message, $bearer)->assertForbidden();
+
+        Passport::actingAs($admin, ['mcp:use']);
+        $this->postJson($endpoint, $message, $bearer)
+            ->assertOk()
+            ->assertJsonPath('result.tools.0.name', 'list_learning_exercises');
+    }
+
+    public function test_admin_can_authorize_a_client_with_pkce_and_use_the_issued_token(): void
+    {
+        config(['mcp.redirect_domains' => ['https://client.example']]);
+
+        $redirect = 'https://client.example/callback';
+        $client = $this->postJson('/oauth/register', [
+            'client_name' => 'Test',
+            'redirect_uris' => [$redirect],
+        ])->assertCreated()->json('client_id');
+
+        $verifier = str_repeat('a', 64);
+        $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+        $authorize = '/oauth/authorize?'.http_build_query([
+            'client_id' => $client,
+            'redirect_uri' => $redirect,
+            'response_type' => 'code',
+            'scope' => 'mcp:use',
+            'state' => 'test-state',
+            'code_challenge' => $challenge,
+            'code_challenge_method' => 'S256',
+        ]);
+
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin, 'web')->get($authorize)->assertOk();
+        $approval = $this->post('/oauth/authorize', [
+            'auth_token' => session('authToken'),
+            'client_id' => $client,
+            'state' => 'test-state',
+        ])->assertRedirect();
+
+        parse_str(parse_url($approval->headers->get('Location'), PHP_URL_QUERY), $parameters);
+        $token = $this->post('/oauth/token', [
+            'grant_type' => 'authorization_code',
+            'client_id' => $client,
+            'redirect_uri' => $redirect,
+            'code_verifier' => $verifier,
+            'code' => $parameters['code'],
+        ], ['Accept' => 'application/json'])->assertOk()->json('access_token');
+
+        $headers = ['Accept' => 'application/json, text/event-stream', 'Authorization' => 'Bearer '.$token];
+        $message = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'];
+        $this->postJson('/mcp/learning-content', $message, $headers)
+            ->assertOk()->assertJsonPath('result.tools.0.name', 'list_learning_exercises');
+
+        $admin->forceFill(['is_admin' => false])->save();
+        auth()->forgetGuards();
+        $this->postJson('/mcp/learning-content', $message, $headers)->assertForbidden();
+    }
+
+    public function test_admin_can_save_and_publish_content_for_learners(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        Passport::actingAs($admin, ['mcp:use']);
+
+        $endpoint = '/mcp/learning-content';
+        $headers = ['Accept' => 'application/json, text/event-stream', 'Authorization' => 'Bearer test-token'];
+        $call = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call'];
+        $this->postJson($endpoint, [...$call, 'params' => [
+            'name' => 'save_learning_exercise',
+            'arguments' => [
+                'id' => 'test-unit',
+                'track' => 'common',
+                'position' => 1,
+                'content' => ['title' => 'Test', 'prompt' => 'Test'],
+            ],
+        ]], $headers)->assertOk()->assertJsonPath('result.structuredContent.saved', true);
+
+        $learner = User::factory()->create();
+        $this->actingAs($learner, 'web')->get(route('dashboard'))
+            ->assertInertia(fn ($page) => $page->missing('exercises.test-unit'));
+
+        $this->postJson($endpoint, [...$call, 'params' => [
+            'name' => 'set_exercise_publication',
+            'arguments' => ['id' => 'test-unit', 'published' => true],
+        ]], $headers)->assertOk()->assertJsonPath('result.structuredContent.published', true);
+
+        $this->actingAs($learner, 'web')->get(route('dashboard'))
+            ->assertInertia(fn ($page) => $page->where('exercises.test-unit.title', 'Test'));
+    }
+}

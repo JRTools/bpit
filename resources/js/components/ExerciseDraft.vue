@@ -7,6 +7,7 @@ export type LearningExercise = {
     prompt: string;
     goal?: string;
     reference?: string;
+    reference_url?: string;
     case?: string;
     explanation?: string[];
     example?: string;
@@ -60,7 +61,8 @@ const draft = useForm({ answer: props.savedAnswer });
             </ul>
             <p v-if="exercise.solution" class="mt-3">{{ exercise.solution }}</p>
         </details>
-        <a v-if="exercise.reference" href="https://www.gesetze-im-internet.de/baproitfprv/__8.html"
+        <a v-if="exercise.reference && exercise.reference_url" :href="exercise.reference_url"
            class="inline-block text-sm text-muted-foreground underline underline-offset-4">{{ exercise.reference }}</a>
+        <p v-else-if="exercise.reference" class="text-sm text-muted-foreground">{{ exercise.reference }}</p>
     </article>
 </template>
