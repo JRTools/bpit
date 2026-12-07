@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Learning\ExamStructure;
 use App\Models\LearningExercise;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -26,6 +27,7 @@ class LearningController extends Controller
         return Inertia::render('Dashboard', [
             'tracks' => $tracks,
             'activeTrack' => $active,
+            'examParts' => ExamStructure::partsForTrack($active),
             'exercises' => $exercises,
             'answers' => DB::table('learning_answers')
                 ->where('user_id', $request->user()->id)
@@ -68,6 +70,7 @@ class LearningController extends Controller
     {
         return LearningExercise::query()
             ->where('published', true)
+            ->whereNotNull('exam_section')
             ->where(fn (Builder $query) => $query->whereNull('track')->orWhere('track', $track));
     }
 }

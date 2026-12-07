@@ -35,6 +35,10 @@ class SetExercisePublication extends Tool
             return Response::error('Lerneinheit nicht gefunden.');
         }
 
+        if ($data['published'] && $exercise->exam_section === null) {
+            return Response::error('Ordne die Einheit vor der Veröffentlichung einem Prüfungsbereich zu.');
+        }
+
         $exercise->published = (bool) $data['published'];
         $exercise->save();
 

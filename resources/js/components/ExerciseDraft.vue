@@ -3,6 +3,7 @@ import { useForm } from '@inertiajs/vue3';
 
 export type LearningExercise = {
     track: string | null;
+    exam_section: number | null;
     title: string;
     prompt: string;
     goal?: string;
@@ -22,7 +23,9 @@ const draft = useForm({ answer: props.savedAnswer });
 
 <template>
     <article :id="'unit-' + id" class="scroll-mt-24 space-y-4 rounded-xl border bg-card p-5">
-        <p class="text-sm text-muted-foreground">{{ area }}</p>
+        <p class="text-sm text-muted-foreground">
+            {{ area }}<span v-if="savedAnswer.trim()"> · Entwurf gespeichert</span>
+        </p>
         <h3 class="text-lg font-semibold">{{ exercise.title }}</h3>
         <p v-if="exercise.goal">{{ exercise.goal }}</p>
         <p v-if="exercise.case" class="rounded-md bg-muted p-4">{{ exercise.case }}</p>

@@ -44,7 +44,7 @@ class LearningContentAdminTest extends TestCase
             $page->where('exercise.solution', 'Testlösung');
             $revision = $page->toArray()['props']['revision'];
         });
-        $this->patch($publication, ['published' => true, 'revision' => $revision])->assertRedirect($review);
+        $this->patch($publication, ['published' => true, 'revision' => $revision, 'exam_section' => 13])->assertRedirect($review);
         $this->assertTrue($exercise->refresh()->published);
 
         $learner = User::factory()->create();

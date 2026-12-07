@@ -26,7 +26,7 @@ class GetLearningExercise extends Tool
         $exercise = LearningExercise::find($data['id']);
 
         return $exercise
-            ? Response::structured($exercise->only(['id', 'track', 'position', 'published', 'content']))
+            ? Response::structured($exercise->only(['id', 'track', 'exam_section', 'position', 'published', 'content']))
             : Response::error('Lerneinheit nicht gefunden.');
     }
 }

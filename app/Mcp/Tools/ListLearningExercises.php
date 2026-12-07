@@ -36,15 +36,17 @@ class ListLearningExercises extends Tool
             $query->where('track', $data['track'] === 'common' ? null : $data['track']);
         }
 
-        $page = $query->paginate(30, ['id', 'track', 'position', 'published', 'content'], 'page', $data['page'] ?? 1);
+        $page = $query->paginate(30, ['id', 'track', 'exam_section', 'position', 'published', 'content'], 'page', $data['page'] ?? 1);
 
         return Response::structured([
             'tracks' => config('learning.tracks'),
+            'exam_areas' => \App\Learning\ExamStructure::areas(),
             'page' => $page->currentPage(),
             'last_page' => $page->lastPage(),
             'exercises' => $page->getCollection()->map(fn (LearningExercise $exercise) => [
                 'id' => $exercise->id,
                 'track' => $exercise->track,
+                'exam_section' => $exercise->exam_section,
                 'position' => $exercise->position,
                 'published' => $exercise->published,
                 'title' => $exercise->content['title'],

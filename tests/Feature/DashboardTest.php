@@ -32,6 +32,7 @@ class DashboardTest extends TestCase
             'id' => 'migration-requirements-v1',
             'track' => 'infrastructure',
             'position' => 1,
+            'exam_section' => 8,
             'published' => true,
             'content' => json_encode(['title' => 'Test', 'prompt' => 'Test'], JSON_THROW_ON_ERROR),
         ]], ['id'], ['content']);
@@ -44,12 +45,22 @@ class DashboardTest extends TestCase
         $this->put('/learning/answers/migration-requirements-v1', ['answer' => 'Ausfallzeit klären.'])
             ->assertRedirect(route('dashboard'));
         $this->patch('/learning/track', ['track' => 'security'])->assertRedirect(route('dashboard'));
+        $this->get(route('dashboard'))->assertInertia(fn ($page) => $page
+            ->where('examParts.0.areas.0.section', 9)
+            ->where('examParts.1.areas.0.section', 13)
+            ->where('examParts.2.areas.0.section', 16)
+            ->where('examParts.3.areas.0.section', 18)
+            ->missing('exercises.migration-requirements-v1'));
         $this->put('/learning/answers/migration-requirements-v1', ['answer' => 'Überschreiben'])
             ->assertNotFound();
         $this->patch('/learning/track', ['track' => 'infrastructure'])->assertRedirect(route('dashboard'));
 
         $this->get(route('dashboard'))->assertInertia(fn ($page) => $page
-            ->where('answers.migration-requirements-v1', 'Ausfallzeit klären.'));
+            ->where('answers.migration-requirements-v1', 'Ausfallzeit klären.')
+            ->where('examParts.0.areas.0.section', 8)
+            ->where('examParts.1.areas.0.section', 13)
+            ->where('examParts.2.areas.0.section', 16)
+            ->where('examParts.3.areas.0.section', 18));
 
         $this->actingAs($other)->patch('/learning/track', ['track' => 'infrastructure']);
         $this->get(route('dashboard'))->assertInertia(fn ($page) => $page

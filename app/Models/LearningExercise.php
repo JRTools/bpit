@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * @property string $id
  * @property string|null $track
+ * @property int|null $exam_section
  * @property int $position
  * @property bool $published
  * @property array<string, mixed> $content
@@ -21,6 +22,7 @@ class LearningExercise extends Model
     {
         return [
             'published' => 'boolean',
+            'exam_section' => 'integer',
             'content' => 'array',
         ];
     }
@@ -28,6 +30,6 @@ class LearningExercise extends Model
     /** @return array<string, mixed> */
     public function learnerContent(): array
     {
-        return [...$this->content, 'track' => $this->track];
+        return [...$this->content, 'track' => $this->track, 'exam_section' => $this->exam_section];
     }
 }
