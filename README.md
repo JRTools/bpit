@@ -71,3 +71,24 @@ Der erste reguläre Batch behandelt Infrastrukturmigration:
 - [Prüfungsverordnung zum Bachelor Professional in IT](https://www.gesetze-im-internet.de/baproitfprv/)
 - [Laravel Starter Kits](https://laravel.com/starter-kits)
 - [Laravel Datenbankunterstützung](https://laravel.com/docs/database)
+
+## Prototyp lokal starten
+
+Benötigt werden PHP 8.3 oder neuer, Composer, Node.js 24 und eine leere MariaDB-Datenbank. Der PHP-Datenbanktreiber PDO MySQL muss aktiviert sein.
+
+```sh
+composer install
+cp .env.example .env
+php artisan key:generate
+```
+
+Trage den MariaDB-Zugang in `.env` ein. Für Registrierung und Passwort-Reset ist im lokalen Betrieb der Mail-Log-Treiber voreingestellt. Der Bestätigungslink steht dann in `storage/logs/laravel.log`. Für einen Betrieb mit tatsächlichem Mailversand ist ein Mailtransport zu konfigurieren.
+
+```sh
+php artisan migrate
+npm install
+npm run build
+php artisan serve
+```
+
+Der Prototyp enthält eine gemeinsame Aufgabe und je eine Aufgabe für IT-Infrastruktur und Informationssicherheit. Antworten werden über „Entwurf speichern“ gesichert. Die übrigen Vertiefungen sind auswählbar. Redaktion, Bewertung und Projektwerkstatt sind als nächste Ausbaustufen im Entwurf beschrieben.
