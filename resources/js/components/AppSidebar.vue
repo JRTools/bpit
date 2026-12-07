@@ -25,6 +25,7 @@ const mainNavItems = computed<NavItem[]>(() => [
         href: dashboard(),
         icon: LayoutGrid,
     },
+    { title: 'Lehrpläne', href: '/curricula', icon: BookOpen },
     ...(page.props.canManageLearningContent ? [{
         title: 'Inhalte prüfen',
         href: '/admin/learning-content',

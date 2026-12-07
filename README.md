@@ -136,3 +136,11 @@ npm run build
 ```
 
 Die Berechtigung lässt sich mit `php artisan bpit:admin admin@example.org --revoke` entziehen. In Produktion muss `APP_URL` auf die öffentliche HTTPS-Adresse zeigen. Die Passport-Schlüssel gehören auf den Server außerhalb des Webroots.
+
+## Lehrpläne und Abdeckung
+
+Unter **Lehrpläne** können verifizierte Konten eine persönliche Lernstruktur anlegen. Admins können Lehrpläne für angemeldete Lernende freigeben. Ein Lehrplan besteht aus verschachtelten, sortierbaren Gliederungspunkten. Ein Lernziel kann in mehreren Punkten verwendet werden. Lerneinheiten lassen sich mit mehreren Lernzielen verknüpfen.
+
+Für die redaktionelle Reihenfolge zuerst den Plan und seine Gliederung anlegen, danach überprüfbare Lernziele formulieren und schließlich passende Lerninhalte erstellen oder zuordnen. Die Abdeckung zeigt Punkte ohne Lernziel, nicht zugeordnete Ziele und Ziele ohne veröffentlichte Lerneinheit. Verknüpfte Entwürfe können Admins sehen. Lernende sehen und öffnen veröffentlichte Einheiten. Antwortentwürfe gehören weiterhin zum Nutzer und zur Lerneinheit und werden damit über verschiedene Pläne hinweg fortgesetzt.
+
+Über MCP listet `list_curricula` die verfügbaren Pläne. `read_curriculum` liest den vollständigen Plan oder die Lernziele eines Punkts beziehungsweise die Inhalte eines Ziels. Über `manage_curriculum` lassen sich Pläne, Gliederungspunkte und Ziele anlegen sowie Zuordnungen setzen oder lösen.
