@@ -1,17 +1,22 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
-import ExerciseDraft from '@/components/ExerciseDraft.vue';
+import ExerciseDraft, { type LearningExercise } from '@/components/ExerciseDraft.vue';
 
 const props = defineProps<{
     tracks: Record<string, string>;
     activeTrack: string | null;
-    exercises: Record<string, { track: string | null; title: string; prompt: string }>;
+    exercises: Record<string, LearningExercise>;
     answers: Record<string, string>;
 }>();
 
 defineOptions({ layout: { breadcrumbs: [{ title: 'Lernpfad', href: '/dashboard' }] } });
 
 const selection = useForm({ track: props.activeTrack ?? '' });
+const infrastructurePath = computed(() => Object.entries(props.exercises)
+    .filter(([, exercise]) => exercise.track === 'infrastructure'));
+const nextInfrastructureUnit = computed(() => infrastructurePath.value
+    .find(([id]) => !props.answers[id]?.trim()));
 </script>
 
 <template>
@@ -38,12 +43,26 @@ const selection = useForm({ track: props.activeTrack ?? '' });
             <p v-if="selection.errors.track" role="alert">{{ selection.errors.track }}</p>
         </form>
 
+        <nav v-if="infrastructurePath.length" aria-labelledby="migration-path" class="space-y-3 rounded-xl border bg-card p-5">
+            <h2 id="migration-path" class="text-xl font-semibold">Infrastrukturmigration</h2>
+            <ol class="list-decimal space-y-2 pl-6">
+                <li v-for="[id, exercise] in infrastructurePath" :key="id">
+                    <a :href="'#unit-' + id" class="underline underline-offset-4">{{ exercise.title }}</a>
+                    <span v-if="answers[id]?.trim()" class="ml-2 text-sm text-muted-foreground">Entwurf gespeichert</span>
+                </li>
+            </ol>
+            <a v-if="nextInfrastructureUnit" :href="'#unit-' + nextInfrastructureUnit[0]"
+               class="inline-block rounded-md bg-primary px-4 py-2 text-primary-foreground">
+                Empfohlene Einheit öffnen
+            </a>
+        </nav>
+
         <section class="space-y-4" aria-labelledby="exercises">
             <h2 id="exercises" class="text-xl font-semibold">Verfügbare Fallaufgaben</h2>
             <p v-if="activeTrack && !Object.values(exercises).some(exercise => exercise.track === activeTrack)"
                class="text-muted-foreground">Für diese Vertiefung sind noch keine Fallaufgaben veröffentlicht.</p>
             <ExerciseDraft v-for="(exercise, id) in exercises" :key="id"
-                           :id="String(id)" :title="exercise.title" :prompt="exercise.prompt"
+                           :id="String(id)" :exercise="exercise"
                            :area="exercise.track ? tracks[exercise.track] : 'Gemeinsame Inhalte'"
                            :saved-answer="answers[id] ?? ''" />
         </section>

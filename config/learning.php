@@ -14,11 +14,7 @@ return [
             'title' => 'Ein überprüfbares Projektziel formulieren',
             'prompt' => 'Ein Unternehmen will den Aufwand für die Bearbeitung interner IT-Anfragen reduzieren. Formuliere ein messbares Projektziel und beschreibe, wie du die Zielerreichung prüfst.',
         ],
-        'migration-requirements-v1' => [
-            'track' => 'infrastructure',
-            'title' => 'Anforderungen für eine Migration ableiten',
-            'prompt' => 'Das Bestellsystem soll in eine neue Umgebung umziehen. Bestellungen müssen während der Geschäftszeiten möglich bleiben. Welche Anforderungen und Abhängigkeiten klärst du vor der Planung?',
-        ],
+        ...require base_path('content/infrastructure-migration.php'),
         'access-review-v1' => [
             'track' => 'security',
             'title' => 'Zugriffsrechte überprüfen',
