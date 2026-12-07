@@ -91,4 +91,4 @@ npm run build
 php artisan serve
 ```
 
-Der Prototyp enthält eine gemeinsame Aufgabe und je eine Aufgabe für IT-Infrastruktur und Informationssicherheit. Antworten werden über „Entwurf speichern“ gesichert. Die übrigen Vertiefungen sind auswählbar. Redaktion, Bewertung und Projektwerkstatt sind als nächste Ausbaustufen im Entwurf beschrieben.
+Der Prototyp enthält eine gemeinsame Aufgabe, einen Lernblock zur Infrastrukturmigration und eine Aufgabe zur Informationssicherheit. Der Infrastrukturblock umfasst drei Einheiten und einen Abschlussfall mit Raster zur Selbstbewertung. Antworten werden über „Entwurf speichern“ gesichert. Die übrigen Vertiefungen sind auswählbar. Redaktion, eine serverseitig gespeicherte Bewertung und Projektwerkstatt sind als nächste Ausbaustufen im Entwurf beschrieben.
