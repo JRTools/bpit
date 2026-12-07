@@ -17,7 +17,7 @@ export type LearningExercise = {
     solution?: string;
 };
 
-const props = defineProps<{ id: string; exercise: LearningExercise; area: string; savedAnswer: string }>();
+const props = defineProps<{ id: string; exercise: LearningExercise; area: string; savedAnswer: string; answerUrl?: string }>();
 const draft = useForm({ answer: props.savedAnswer });
 </script>
 
@@ -46,7 +46,7 @@ const draft = useForm({ answer: props.savedAnswer });
             <p class="mt-2">{{ exercise.hint }}</p>
         </details>
 
-        <form class="space-y-3" @submit.prevent="draft.put('/learning/answers/' + id, { preserveScroll: true })">
+        <form class="space-y-3" @submit.prevent="draft.put(answerUrl ?? '/learning/answers/' + id, { preserveScroll: true })">
             <label :for="id" class="block text-sm font-medium">Deine Antwort</label>
             <textarea :id="id" v-model="draft.answer" rows="4" maxlength="10000"
                       class="w-full rounded-md border bg-background p-3" />
