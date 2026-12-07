@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LearningExercise;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,10 +17,11 @@ class LearningController extends Controller
     {
         $tracks = config('learning.tracks');
         $active = $request->user()->specialization;
-        $exercises = array_filter(
-            config('learning.exercises'),
-            fn (array $exercise) => $exercise['track'] === null || $exercise['track'] === $active,
-        );
+        $exercises = $this->visibleExercises($active)
+            ->orderBy('position')
+            ->orderBy('id')
+            ->get()
+            ->mapWithKeys(fn (LearningExercise $exercise) => [$exercise->id => $exercise->learnerContent()]);
 
         return Inertia::render('Dashboard', [
             'tracks' => $tracks,
@@ -26,7 +29,7 @@ class LearningController extends Controller
             'exercises' => $exercises,
             'answers' => DB::table('learning_answers')
                 ->where('user_id', $request->user()->id)
-                ->whereIn('exercise', array_keys($exercises))
+                ->whereIn('exercise', $exercises->keys()->all())
                 ->pluck('answer', 'exercise'),
         ]);
     }
@@ -44,9 +47,7 @@ class LearningController extends Controller
 
     public function saveAnswer(Request $request, string $exercise): RedirectResponse
     {
-        $definition = config('learning.exercises')[$exercise] ?? null;
-        abort_unless($definition && ($definition['track'] === null
-            || $definition['track'] === $request->user()->specialization), 404);
+        abort_unless($this->visibleExercises($request->user()->specialization)->whereKey($exercise)->exists(), 404);
 
         $data = $request->validate(['answer' => ['present', 'nullable', 'string', 'max:10000']]);
         $now = now();
@@ -60,5 +61,13 @@ class LearningController extends Controller
         ]], ['user_id', 'exercise'], ['answer', 'updated_at']);
 
         return to_route('dashboard');
+    }
+
+    /** @return Builder<LearningExercise> */
+    private function visibleExercises(?string $track): Builder
+    {
+        return LearningExercise::query()
+            ->where('published', true)
+            ->where(fn (Builder $query) => $query->whereNull('track')->orWhere('track', $track));
     }
 }

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\LearningExercise;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -27,6 +28,14 @@ class DashboardTest extends TestCase
 
     public function test_switching_tracks_preserves_drafts_and_keeps_them_private(): void
     {
+        LearningExercise::upsert([[
+            'id' => 'migration-requirements-v1',
+            'track' => 'infrastructure',
+            'position' => 1,
+            'published' => true,
+            'content' => json_encode(['title' => 'Test', 'prompt' => 'Test'], JSON_THROW_ON_ERROR),
+        ]], ['id'], ['content']);
+
         $learner = User::factory()->create();
         $other = User::factory()->create();
 

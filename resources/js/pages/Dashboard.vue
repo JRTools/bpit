@@ -13,9 +13,9 @@ const props = defineProps<{
 defineOptions({ layout: { breadcrumbs: [{ title: 'Lernpfad', href: '/dashboard' }] } });
 
 const selection = useForm({ track: props.activeTrack ?? '' });
-const infrastructurePath = computed(() => Object.entries(props.exercises)
-    .filter(([, exercise]) => exercise.track === 'infrastructure'));
-const nextInfrastructureUnit = computed(() => infrastructurePath.value
+const specializationPath = computed(() => Object.entries(props.exercises)
+    .filter(([, exercise]) => exercise.track !== null && exercise.track === props.activeTrack));
+const nextSpecializationUnit = computed(() => specializationPath.value
     .find(([id]) => !props.answers[id]?.trim()));
 </script>
 
@@ -43,15 +43,15 @@ const nextInfrastructureUnit = computed(() => infrastructurePath.value
             <p v-if="selection.errors.track" role="alert">{{ selection.errors.track }}</p>
         </form>
 
-        <nav v-if="infrastructurePath.length" aria-labelledby="migration-path" class="space-y-3 rounded-xl border bg-card p-5">
-            <h2 id="migration-path" class="text-xl font-semibold">Infrastrukturmigration</h2>
+        <nav v-if="specializationPath.length" aria-labelledby="specialization-path" class="space-y-3 rounded-xl border bg-card p-5">
+            <h2 id="specialization-path" class="text-xl font-semibold">{{ activeTrack ? tracks[activeTrack] : "" }}</h2>
             <ol class="list-decimal space-y-2 pl-6">
-                <li v-for="[id, exercise] in infrastructurePath" :key="id">
+                <li v-for="[id, exercise] in specializationPath" :key="id">
                     <a :href="'#unit-' + id" class="underline underline-offset-4">{{ exercise.title }}</a>
                     <span v-if="answers[id]?.trim()" class="ml-2 text-sm text-muted-foreground">Entwurf gespeichert</span>
                 </li>
             </ol>
-            <a v-if="nextInfrastructureUnit" :href="'#unit-' + nextInfrastructureUnit[0]"
+            <a v-if="nextSpecializationUnit" :href="'#unit-' + nextSpecializationUnit[0]"
                class="inline-block rounded-md bg-primary px-4 py-2 text-primary-foreground">
                 Empfohlene Einheit öffnen
             </a>

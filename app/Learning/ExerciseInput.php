@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Learning;
+
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+
+class ExerciseInput
+{
+    /** @return array<string, mixed> */
+    public static function rules(): array
+    {
+        return [
+            'id' => ['required', 'string', 'max:80', 'regex:/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/'],
+            'track' => ['present', 'nullable', Rule::in(array_keys(config('learning.tracks')))],
+            'position' => ['required', 'integer', 'between:0,65535'],
+            'content' => ['required', 'array:title,prompt,goal,reference,reference_url,case,explanation,example,hint,criteria,solution'],
+            'content.title' => ['required', 'string', 'max:255'],
+            'content.prompt' => ['required', 'string', 'max:12000'],
+            'content.goal' => ['sometimes', 'required', 'string', 'max:1000'],
+            'content.reference' => ['sometimes', 'required', 'string', 'max:1000'],
+            'content.reference_url' => ['sometimes', 'required', 'url:https', 'max:1000'],
+            'content.case' => ['sometimes', 'required', 'string', 'max:12000'],
+            'content.explanation' => ['sometimes', 'array', 'list', 'max:20'],
+            'content.explanation.*' => ['required', 'string', 'max:4000'],
+            'content.example' => ['sometimes', 'required', 'string', 'max:12000'],
+            'content.hint' => ['sometimes', 'required', 'string', 'max:12000'],
+            'content.criteria' => ['sometimes', 'array', 'list', 'max:20'],
+            'content.criteria.*' => ['required', 'string', 'max:4000'],
+            'content.solution' => ['sometimes', 'required', 'string', 'max:12000'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function row(array $data): array
+    {
+        $exercise = Validator::validate($data, self::rules());
+        $exercise['content'] = json_encode($exercise['content'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+
+        return $exercise;
+    }
+}

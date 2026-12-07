@@ -51,13 +51,6 @@ Die aktive Vertiefung ist unabhängig vom Lernstand gespeichert. Entwürfe und A
 
 Inhalte werden als strukturierte Textdateien mit stabilen IDs und Metadaten angeliefert. Ein Import legt Entwürfe an und prüft Pflichtfelder, Lernzielreferenzen, Aufgaben und Bewertungsraster. Die Redaktion prüft die Vorschau aus Sicht der Lernenden und veröffentlicht den Batch gemeinsam. Eine Korrektur an einer veröffentlichten Aufgabe erzeugt eine neue Version. Frühere Abgaben bleiben anhand der damaligen Aufgabenfassung auswertbar.
 
-Der erste reguläre Batch behandelt Infrastrukturmigration:
-
-1. Anforderungen und Abhängigkeiten ermitteln.
-2. Migrationsvarianten vergleichen und eine Entscheidung begründen.
-3. Umstellung, Abnahme und Rollback planen.
-4. Die drei Kompetenzen in einem zusammenhängenden Abschlussfall anwenden.
-
 ## Abnahme des ersten Prototyps
 
 1. Zwei Nutzer registrieren sich und erhalten unabhängige Lernstände.
@@ -91,4 +84,53 @@ npm run build
 php artisan serve
 ```
 
-Der Prototyp enthält eine gemeinsame Aufgabe, einen Lernblock zur Infrastrukturmigration und eine Aufgabe zur Informationssicherheit. Der Infrastrukturblock umfasst drei Einheiten und einen Abschlussfall mit Raster zur Selbstbewertung. Antworten werden über „Entwurf speichern“ gesichert. Die übrigen Vertiefungen sind auswählbar. Redaktion, eine serverseitig gespeicherte Bewertung und Projektwerkstatt sind als nächste Ausbaustufen im Entwurf beschrieben.
+## Lerninhalte und OAuth-MCP
+
+Die Lerninhalte liegen in MariaDB. Das Repository liefert das Schema und die Anwendung. Ein leeres System zeigt den Lernpfad ohne Lerneinheiten.
+
+Der MCP-Server nutzt Streamable HTTP unter `https://<BPIT-Domain>/mcp/learning-content`. Verbinde einen OAuth-fähigen MCP-Client mit dem Endpunkt. Die Anmeldung erfolgt über das vorhandene BPIT-Konto, mit OAuth Authorization Code und PKCE sowie dem Scope `mcp:use`. Ein Benutzer ohne Admin-Berechtigung erhält keinen Zugriff auf die MCP-Tools. Die Berechtigung wird für jede Anfrage anhand des aktuellen Kontos geprüft. Trage in `MCP_REDIRECT_DOMAINS` die erlaubten Callback-Ursprünge deines Clients als kommagetrennte Liste ein, jeweils mit Protokoll und Host. Standardmäßig sind lokale Loopback-Callbacks erlaubt. Nutze HTTPS für externe Callback-Ursprünge.
+
+| Tool | Funktion |
+| --- | --- |
+| `list_learning_exercises` | Metadaten einschließlich Entwürfe anzeigen |
+| `get_learning_exercise` | Eine Einheit vollständig lesen |
+| `save_learning_exercise` | Entwurf anlegen oder Inhalt einer Einheit ersetzen |
+| `set_exercise_publication` | Einheit im Lernpfad freigeben oder ausblenden |
+
+Neue Einheiten starten als Entwürfe. Änderungen an einer bereits veröffentlichten Einheit werden direkt sichtbar. Beim Ausblenden bleiben Nutzerantworten erhalten. Verwende eine neue Einheit-ID für fachlich grundlegend geänderte Aufgaben.
+
+### Upgrade eines bestehenden Deployments
+
+Wenn du die bisherigen Einheiten übernehmen möchtest, exportiere sie **vor dem Deployment** aus der alten Version in eine private temporäre Datei außerhalb des Webroots. Das hält die IDs und den Bezug zu gespeicherten Antworten stabil.
+
+```sh
+umask 077
+export BPIT_CONTENT_EXPORT="$(mktemp)"
+php artisan tinker --execute='echo json_encode(config("learning.exercises"), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);' > "$BPIT_CONTENT_EXPORT"
+```
+
+Spiele anschließend die neue Version ein. installiere die PHP-Abhängigkeiten und führe die Migrationen aus. Generiere die OAuth-Schlüssel beim ersten Einrichten und bewahre dieselben Schlüssel bei späteren Deployments auf.
+
+```sh
+composer install --no-dev --optimize-autoloader
+php artisan config:clear
+php artisan migrate --force
+php artisan passport:keys
+```
+
+Wenn du die Exportdatei angelegt hast, übernimm sie aus demselben Terminal und entferne sie nach dem erfolgreichen Import. Der Import überspringt vorhandene IDs und veröffentlicht auf Wunsch nur die neu importierten Einheiten.
+
+```sh
+php artisan bpit:import-exercises "$BPIT_CONTENT_EXPORT" --publish &&
+rm -- "$BPIT_CONTENT_EXPORT"
+```
+
+Erteile einem vorhandenen Konto die Admin-Berechtigung und baue das Frontend neu:
+
+```sh
+php artisan bpit:admin admin@example.org
+npm ci --include=dev
+npm run build
+```
+
+Die Berechtigung lässt sich mit `php artisan bpit:admin admin@example.org --revoke` entziehen. In Produktion muss `APP_URL` auf die öffentliche HTTPS-Adresse zeigen. Die Passport-Schlüssel gehören auf den Server außerhalb des Webroots.
