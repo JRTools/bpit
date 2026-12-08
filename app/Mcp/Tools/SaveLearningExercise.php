@@ -35,6 +35,11 @@ class SaveLearningExercise extends Tool
                 'example' => $schema->string(),
                 'hint' => $schema->string(),
                 'criteria' => $schema->array()->items($schema->string()),
+                'blocks' => $schema->array()->items($schema->object([
+                    'type' => $schema->string()->enum(['case', 'explanation', 'comparison', 'timeline', 'task', 'rubric'])->required(),
+                    'title' => $schema->string()->required(),
+                    'text' => $schema->string()->nullable()->required(),
+                ])),
                 'solution' => $schema->string(),
             ])->required(),
         ];

@@ -146,3 +146,13 @@ Für die redaktionelle Reihenfolge zuerst den Plan und seine Gliederung anlegen,
 Über MCP listet `list_curricula` die verfügbaren Pläne. `read_curriculum` liest den vollständigen Plan oder die Lernziele eines Punkts beziehungsweise die Inhalte eines Ziels. Über `manage_curriculum` lassen sich Pläne, Gliederungspunkte und Ziele anlegen sowie Zuordnungen setzen oder lösen.
 
 Lernziele können Detailziele enthalten. Über `manage_curriculum` mit `save_objective` ordnet `parent_objective_id` ein Detailziel seiner übergeordneten Anforderung zu. `source` und `source_reference` identifizieren ein Lernziel innerhalb eines Lehrplans und erlauben wiederholte Importe ohne neue Duplikate. Verwende als Quelle den Band mit Ausgabe und als Fundstelle dessen Gliederungsnummer. `competency_level` speichert bei Bedarf das fachliche Anwendungsniveau. Die Lehrplanansicht und `read_curriculum` zeigen je übergeordnetem Ziel die Anzahl der Detailziele mit zugeordnetem und mit veröffentlichtem Inhalt.
+
+## Redaktion und Lernansicht
+
+Unter **Inhalte prüfen** können Admins eine Einheit anlegen oder bearbeiten. Inhalte, Lernschritte und Zuordnungen stehen in MariaDB. Als Lernschritte stehen Fallkarte, Erklärung, Vergleichstabelle, Zeitbudget, Antwortaufgabe und Bewertungsraster bereit. Der Editor sortiert die Schritte und zeigt eine Vorschau. Neue Einheiten werden als Entwurf gespeichert und im Review veröffentlicht.
+
+Unter **Lernen** öffnet sich die Gliederung eines zugänglichen Lehrplans. Eine Lerneinheit kann in mehreren Lernzielen erscheinen. Jede Zuordnung hat eine didaktische Rolle und eine Reihenfolge. Über MCP verwendet `save_learning_exercise` für die Lernschritte das Feld `content.blocks`. `manage_curriculum` akzeptiert bei der Zuordnung zu Einheiten die Felder `learning_role` und `learning_position`.
+
+Unter **Webseiten** verwalten Admins auch allgemeine Inhaltsseiten ohne Lernziel. Ein optionaler Menütitel legt den Navigationslink an. Der URL-Name `startseite` bestimmt die Seite für `/`. Die Sichtbarkeit gilt aufsteigend für Public, Member, Trainer und Admin. Admins können einem Konto die Trainerberechtigung in der Redaktion zuweisen.
+
+Sammelseiten zeigen ausgewählte Inhaltsseiten in redaktioneller Reihenfolge. BPIT prüft die Veröffentlichung und Sichtbarkeitsstufe der Sammelseite und jedes eingebundenen Eintrags. Die Menüanzeige verwendet dieselbe Prüfung wie der direkte Seitenaufruf.

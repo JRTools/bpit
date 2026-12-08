@@ -76,7 +76,15 @@ class CurriculumController extends Controller
     public function saveAnswer(Request $request, int $curriculum, string $exercise): RedirectResponse
     {
         $user = $request->user();
-        $this->curricula->publishedExercise($user, $curriculum, $exercise);
+        $content = $this->curricula->publishedExercise($user, $curriculum, $exercise);
+        $goal = null;
+        if ($request->routeIs('learn.answers')) {
+            $goal = $request->validate(['goal' => ['required', 'integer', 'min:1']])['goal'];
+            abort_unless($content['track'] === null || $content['track'] === $user->specialization, 404);
+            abort_unless(DB::table('curriculum_objective_exercise')
+                ->join('curriculum_objectives', 'curriculum_objectives.id', '=', 'curriculum_objective_exercise.objective_id')
+                ->where('curriculum_id', $curriculum)->where('objective_id', $goal)->where('exercise_id', $exercise)->exists(), 404);
+        }
         $data = $request->validate(['answer' => ['present', 'nullable', 'string', 'max:10000']]);
         $now = now();
 
@@ -88,6 +96,8 @@ class CurriculumController extends Controller
             'updated_at' => $now,
         ]], ['user_id', 'exercise'], ['answer', 'updated_at']);
 
-        return to_route('curricula.exercise', [$curriculum, $exercise]);
+        return $goal === null
+            ? to_route('curricula.exercise', [$curriculum, $exercise])
+            : to_route('learn', ['plan' => $curriculum, 'goal' => $goal, 'exercise' => $exercise]);
     }
 }

@@ -19,6 +19,7 @@ use Laravel\Passport\HasApiTokens;
 /**
  * @property int $id
  * @property bool $is_admin
+ * @property bool $is_trainer
  * @property string|null $specialization
  * @property string $name
  * @property string $email
@@ -49,6 +50,7 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable,
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
+            'is_trainer' => 'boolean',
             /* @chisel-2fa */
             'two_factor_confirmed_at' => 'datetime',
             /* @end-chisel-2fa */
