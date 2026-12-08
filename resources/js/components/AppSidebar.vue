@@ -37,6 +37,10 @@ const mainNavItems = computed<NavItem[]>(() => [
         href: '/admin/site-pages',
         icon: ClipboardCheck,
     }, {
+        title: 'Lernstruktur verwalten',
+        href: '/admin/study-paths',
+        icon: BookOpen,
+    }, {
         title: 'Inhalte prüfen',
         href: '/admin/learning-content',
         icon: ClipboardCheck,
