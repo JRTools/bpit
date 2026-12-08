@@ -23,7 +23,7 @@ class UsersController extends Controller
         return Inertia::render('admin/Users', [
             'search' => $data['q'] ?? '',
             'users' => $this->accounts->query($data['q'] ?? null)
-                ->paginate(30, ['id', 'name', 'email', 'is_admin', 'is_trainer', 'email_verified_at'])
+                ->paginate(30, ['id', 'name', 'email', 'is_admin', 'is_trainer', 'email_verified_at', 'must_change_password'])
                 ->withQueryString()->through($this->account(...)),
         ]);
     }
@@ -52,6 +52,13 @@ class UsersController extends Controller
         return to_route('admin.users.edit', $user);
     }
 
+    public function setTemporaryPassword(Request $request, User $user): RedirectResponse
+    {
+        $this->accounts->setTemporaryPassword($user, $request->only(['password', 'password_confirmation']));
+
+        return to_route('admin.users.edit', $user);
+    }
+
     public function sendPasswordLink(User $user): RedirectResponse
     {
         $status = $this->accounts->sendPasswordLink($user);
@@ -68,6 +75,7 @@ class UsersController extends Controller
         return [
             'id' => $user->id, 'name' => $user->name, 'email' => $user->email,
             'role' => UserAdministration::role($user), 'verified' => $user->hasVerifiedEmail(),
+            'must_change_password' => (bool) $user->must_change_password,
         ];
     }
 }

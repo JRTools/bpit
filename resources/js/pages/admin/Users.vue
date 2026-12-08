@@ -2,7 +2,7 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
-export type Account = { id: number; name: string; email: string; role: 'member' | 'trainer' | 'admin'; verified: boolean };
+export type Account = { id: number; name: string; email: string; role: 'member' | 'trainer' | 'admin'; verified: boolean; must_change_password: boolean };
 const props = defineProps<{
     search: string;
     users: { data: Account[]; prev_page_url: string | null; next_page_url: string | null; total: number };
@@ -42,7 +42,10 @@ function search() {
                             <span class="block text-muted-foreground">{{ user.email }}</span>
                         </td>
                         <td class="p-3">{{ roles[user.role] }}</td>
-                        <td class="p-3">{{ user.verified ? 'Bestätigt' : 'Offen' }}</td>
+                        <td class="p-3">
+                            {{ user.verified ? 'Bestätigt' : 'Offen' }}
+                            <span v-if="user.must_change_password" class="block text-muted-foreground">Passwortwechsel ausstehend</span>
+                        </td>
                     </tr>
                 </tbody>
             </table>

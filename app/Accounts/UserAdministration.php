@@ -7,11 +7,13 @@ use App\Concerns\ProfileValidationRules;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Laravel\Passport\Passport;
 
 class UserAdministration
 {
@@ -105,6 +107,37 @@ class UserAdministration
             }
 
             return $current;
+        }, 3);
+    }
+
+    /** @param array<string, mixed> $input */
+    public function setTemporaryPassword(User $user, array $input): void
+    {
+        $data = Validator::validate($input, ['password' => $this->passwordRules()]);
+
+        DB::transaction(function () use ($user, $data): void {
+            $current = User::query()->lockForUpdate()->findOrFail($user->id);
+            if (Hash::check($data['password'], $current->password)) {
+                throw ValidationException::withMessages(['password' => 'Wähle ein anderes temporäres Passwort.']);
+            }
+
+            $current->forceFill([
+                'password' => $data['password'],
+                'must_change_password' => true,
+                'remember_token' => Str::random(60),
+            ])->save();
+            Password::broker()->deleteToken($current);
+
+            if (config('session.driver') === 'database') {
+                DB::connection(config('session.connection'))->table(config('session.table'))
+                    ->where('user_id', $current->id)->delete();
+            }
+
+            $tokens = $current->tokens();
+            Passport::refreshToken()->newQuery()->whereIn('access_token_id', (clone $tokens)->select('id'))
+                ->update(['revoked' => true]);
+            $tokens->update(['revoked' => true]);
+            Passport::authCode()->newQuery()->where('user_id', $current->id)->update(['revoked' => true]);
         }, 3);
     }
 
