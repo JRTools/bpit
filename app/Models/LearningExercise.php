@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -25,6 +26,12 @@ class LearningExercise extends Model
             'exam_section' => 'integer',
             'content' => 'array',
         ];
+    }
+
+    public function scopeVisibleForTrack(Builder $query, ?string $track): void
+    {
+        $query->where('published', true)->whereNotNull('exam_section')
+            ->where(fn (Builder $exercises) => $exercises->whereNull('track')->orWhere('track', $track));
     }
 
     /** @return array<string, mixed> */

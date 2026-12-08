@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Learning\CurriculumStore;
+use App\Learning\LearningAnswers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -85,16 +86,7 @@ class CurriculumController extends Controller
                 ->join('curriculum_objectives', 'curriculum_objectives.id', '=', 'curriculum_objective_exercise.objective_id')
                 ->where('curriculum_id', $curriculum)->where('objective_id', $goal)->where('exercise_id', $exercise)->exists(), 404);
         }
-        $data = $request->validate(['answer' => ['present', 'nullable', 'string', 'max:10000']]);
-        $now = now();
-
-        DB::table('learning_answers')->upsert([[
-            'user_id' => $user->id,
-            'exercise' => $exercise,
-            'answer' => $data['answer'] ?? '',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]], ['user_id', 'exercise'], ['answer', 'updated_at']);
+        LearningAnswers::save($request, $user, $exercise);
 
         return $goal === null
             ? to_route('curricula.exercise', [$curriculum, $exercise])

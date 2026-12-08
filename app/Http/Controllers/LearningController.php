@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Learning\ExamStructure;
+use App\Learning\LearningAnswers;
 use App\Models\LearningExercise;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +18,7 @@ class LearningController extends Controller
     {
         $tracks = config('learning.tracks');
         $active = $request->user()->specialization;
-        $exercises = $this->visibleExercises($active)
+        $exercises = LearningExercise::query()->visibleForTrack($active)
             ->orderBy('position')
             ->orderBy('id')
             ->get()
@@ -49,28 +49,10 @@ class LearningController extends Controller
 
     public function saveAnswer(Request $request, string $exercise): RedirectResponse
     {
-        abort_unless($this->visibleExercises($request->user()->specialization)->whereKey($exercise)->exists(), 404);
+        abort_unless(LearningExercise::query()->visibleForTrack($request->user()->specialization)->whereKey($exercise)->exists(), 404);
 
-        $data = $request->validate(['answer' => ['present', 'nullable', 'string', 'max:10000']]);
-        $now = now();
-
-        DB::table('learning_answers')->upsert([[
-            'user_id' => $request->user()->id,
-            'exercise' => $exercise,
-            'answer' => $data['answer'] ?? '',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]], ['user_id', 'exercise'], ['answer', 'updated_at']);
+        LearningAnswers::save($request, $request->user(), $exercise);
 
         return to_route('dashboard');
-    }
-
-    /** @return Builder<LearningExercise> */
-    private function visibleExercises(?string $track): Builder
-    {
-        return LearningExercise::query()
-            ->where('published', true)
-            ->whereNotNull('exam_section')
-            ->where(fn (Builder $query) => $query->whereNull('track')->orWhere('track', $track));
     }
 }
