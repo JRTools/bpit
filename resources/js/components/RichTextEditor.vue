@@ -1,5 +1,13 @@
 <script lang="ts">
 import tinymce from 'tinymce';
+import 'tinymce/icons/default';
+import 'tinymce/models/dom/model';
+import 'tinymce/themes/silver';
+import 'tinymce/plugins/lists';
+import 'tinymce/plugins/link';
+import 'tinymce/skins/ui/oxide/skin.css';
+import contentStyle from 'tinymce/skins/content/default/content.css?inline';
+import contentUiStyle from 'tinymce/skins/ui/oxide/content.css?inline';
 import type { Editor as TinyEditor } from 'tinymce';
 
 type BlockOption = { label: string; add: () => void };
@@ -15,20 +23,11 @@ tinymce.PluginManager.add('bpitblocks', editor => {
         }))),
     });
 });
-
 </script>
 
 <script setup lang="ts">
 import Editor from '@tinymce/tinymce-vue';
 import { computed } from 'vue';
-import 'tinymce/icons/default';
-import 'tinymce/models/dom/model';
-import 'tinymce/themes/silver';
-import 'tinymce/plugins/lists';
-import 'tinymce/plugins/link';
-import 'tinymce/skins/ui/oxide/skin.css';
-import contentStyle from 'tinymce/skins/content/default/content.css?inline';
-import contentUiStyle from 'tinymce/skins/ui/oxide/content.css?inline';
 
 const props = defineProps<{ label: string; options?: BlockOption[] }>();
 const model = defineModel<string>({ required: true });
