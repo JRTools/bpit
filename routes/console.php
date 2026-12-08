@@ -1,26 +1,120 @@
 <?php
 
+use App\Accounts\UserAdministration;
+use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\ValidationException;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Artisan::command('bpit:admin {email} {--revoke : Admin-Berechtigung entziehen}', function (string $email): int {
-    $user = \App\Models\User::where('email', $email)->first();
-
+Artisan::command('bpit:admin {email} {--revoke : Admin-Berechtigung entziehen}', function (string $email, UserAdministration $accounts): int {
+    $user = User::where('email', $email)->first();
     if (! $user) {
         $this->error('Konto nicht gefunden.');
 
         return 1;
     }
 
-    $user->forceFill(['is_admin' => ! $this->option('revoke')])->save();
-    $this->info($user->is_admin ? 'Admin-Berechtigung erteilt.' : 'Admin-Berechtigung entzogen.');
+    try {
+        $accounts->update($user, ['role' => $this->option('revoke') ? ($user->is_trainer ? 'trainer' : 'member') : 'admin']);
+    } catch (ValidationException $exception) {
+        $this->error($exception->getMessage());
+
+        return 1;
+    }
+
+    $this->info($this->option('revoke') ? 'Admin-Berechtigung entzogen.' : 'Admin-Berechtigung erteilt.');
 
     return 0;
 })->purpose('Verwaltet die Admin-Berechtigung eines vorhandenen BPIT-Kontos');
+
+Artisan::command('bpit:user:list {--search= : Name oder E-Mail suchen}', function (UserAdministration $accounts): int {
+    $rows = $accounts->query($this->option('search'))
+        ->get(['id', 'name', 'email', 'is_admin', 'is_trainer', 'email_verified_at'])
+        ->map(fn (User $user) => [$user->id, $user->name, $user->email, UserAdministration::role($user), $user->hasVerifiedEmail() ? 'ja' : 'nein']);
+    $this->table(['ID', 'Name', 'E-Mail', 'Rolle', 'Verifiziert'], $rows);
+
+    return 0;
+})->purpose('Listet BPIT-Nutzerkonten auf');
+
+Artisan::command('bpit:user:create {email} {--name=} {--role=member} {--verify : E-Mail-Bestätigung eintragen}', function (string $email, UserAdministration $accounts): int {
+    $name = $this->option('name') ?? $this->ask('Name');
+    $password = $this->secret('Passwort');
+    if (! is_string($password) || $password === '' || $password !== $this->secret('Passwort wiederholen')) {
+        $this->error('Gib ein Passwort ein und wiederhole es korrekt.');
+
+        return 1;
+    }
+
+    try {
+        $accounts->create(['name' => $name, 'email' => $email, 'role' => $this->option('role'), 'verified' => (bool) $this->option('verify')], $password);
+    } catch (ValidationException $exception) {
+        $this->error($exception->getMessage());
+
+        return 1;
+    }
+
+    $this->info('Konto angelegt.');
+
+    return 0;
+})->purpose('Legt ein BPIT-Konto mit verdeckter Passworteingabe an');
+
+Artisan::command('bpit:user:update {account} {--name=} {--email=} {--role=} {--verify} {--unverify}', function (string $account, UserAdministration $accounts): int {
+    $user = User::where('email', $account)->first();
+    if (! $user || ($this->option('verify') && $this->option('unverify'))) {
+        $this->error($user ? 'Wähle entweder --verify oder --unverify.' : 'Konto nicht gefunden.');
+
+        return 1;
+    }
+
+    $changes = array_filter([
+        'name' => $this->option('name'), 'email' => $this->option('email'), 'role' => $this->option('role'),
+    ], fn (mixed $value) => $value !== null);
+    if ($this->option('verify') || $this->option('unverify')) {
+        $changes['verified'] = (bool) $this->option('verify');
+    }
+    if ($changes === []) {
+        $this->error('Gib eine Änderung an, zum Beispiel --role=trainer.');
+
+        return 1;
+    }
+
+    try {
+        $accounts->update($user, $changes);
+    } catch (ValidationException $exception) {
+        $this->error($exception->getMessage());
+
+        return 1;
+    }
+
+    $this->info('Konto aktualisiert.');
+
+    return 0;
+})->purpose('Ändert Name, E-Mail, Rolle oder E-Mail-Bestätigung eines BPIT-Kontos');
+
+Artisan::command('bpit:user:password-link {email}', function (string $email, UserAdministration $accounts): int {
+    $user = User::where('email', $email)->first();
+    if (! $user) {
+        $this->error('Konto nicht gefunden.');
+
+        return 1;
+    }
+
+    $status = $accounts->sendPasswordLink($user);
+    if ($status !== Password::RESET_LINK_SENT) {
+        $this->error(__($status));
+
+        return 1;
+    }
+
+    $this->info('Passwortlink angefordert.');
+
+    return 0;
+})->purpose('Sendet einen Link zur Passwortvergabe oder zum Zurücksetzen');
 
 Artisan::command('bpit:import-exercises {file : JSON-Datei nach dem bisherigen Lernformat} {--publish : Neue Einheiten sofort veröffentlichen}', function (string $file): int {
     try {

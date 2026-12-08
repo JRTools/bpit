@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\LearningContentController;
 use App\Http\Controllers\Admin\ExerciseEditorController;
 use App\Http\Controllers\Admin\SiteEditorController;
+use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\SitePageController;
 use App\Http\Controllers\LearningPathController;
 use App\Http\Controllers\LearningController;
@@ -55,6 +56,16 @@ Route::middleware(['auth', 'verified', 'can:manage-learning-content'])
         Route::patch('/trainer', [SiteEditorController::class, 'trainer']);
         Route::get('/{page}/edit', [SiteEditorController::class, 'edit'])->name('edit');
         Route::put('/{page}', [SiteEditorController::class, 'update'])->name('update');
+    });
+
+Route::middleware(['auth', 'verified', 'can:manage-learning-content'])
+    ->prefix('admin/users')->name('admin.users.')->group(function () {
+        Route::get('/', [UsersController::class, 'index'])->name('index');
+        Route::get('/create', [UsersController::class, 'create'])->name('create');
+        Route::post('/', [UsersController::class, 'store'])->name('store');
+        Route::get('/{user}/edit', [UsersController::class, 'edit'])->whereNumber('user')->name('edit');
+        Route::patch('/{user}', [UsersController::class, 'update'])->whereNumber('user')->name('update');
+        Route::post('/{user}/password-link', [UsersController::class, 'sendPasswordLink'])->whereNumber('user');
     });
 
 require __DIR__.'/settings.php';

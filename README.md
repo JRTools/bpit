@@ -156,3 +156,18 @@ Unter **Lernen** öffnet sich die Gliederung eines zugänglichen Lehrplans. Eine
 Unter **Webseiten** verwalten Admins auch allgemeine Inhaltsseiten ohne Lernziel. Ein optionaler Menütitel legt den Navigationslink an. Der URL-Name `startseite` bestimmt die Seite für `/`. Die Sichtbarkeit gilt aufsteigend für Public, Member, Trainer und Admin. Admins können einem Konto die Trainerberechtigung in der Redaktion zuweisen.
 
 Sammelseiten zeigen ausgewählte Inhaltsseiten in redaktioneller Reihenfolge. BPIT prüft die Veröffentlichung und Sichtbarkeitsstufe der Sammelseite und jedes eingebundenen Eintrags. Die Menüanzeige verwendet dieselbe Prüfung wie der direkte Seitenaufruf.
+
+## Nutzerverwaltung
+
+Administratoren können unter **Nutzerverwaltung** Konten suchen, anlegen und bearbeiten. Die Rollen sind Mitglied, Trainer und Admin. Die E-Mail-Bestätigung ist separat einstellbar. Ein neuer Webaccount kann sein Passwort über den Link zur Passwortvergabe festlegen. Der Versand setzt einen eingerichteten Mailtransport voraus.
+
+Im BPIT-Projektverzeichnis stehen für die Administration über SSH folgende Befehle bereit:
+
+```sh
+php artisan bpit:user:list --search=beispiel
+php artisan bpit:user:create person@example.org --name="Vorname Nachname" --role=member
+php artisan bpit:user:update person@example.org --role=trainer
+php artisan bpit:user:password-link person@example.org
+```
+
+Der Erstellungsbefehl fragt das Passwort verdeckt ab. `bpit:admin` nutzt ebenfalls die gemeinsame Rollenprüfung.
