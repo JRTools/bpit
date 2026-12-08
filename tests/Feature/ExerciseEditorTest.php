@@ -32,6 +32,12 @@ class ExerciseEditorTest extends TestCase
             'position' => 1,
             'content' => ['title' => 'Fallentscheidung', 'prompt' => 'Begründe deine Wahl.',
                 'prompt_html' => '<p onclick="void(0)"><strong>Begründe</strong> deine Wahl.</p>',
+                'hint' => 'Achte auf die Reihenfolge.',
+                'criteria' => ['Abhängigkeiten benennen', 'Zeitbedarf begründen'],
+                'formatted' => [
+                    'hint' => '<p onclick="void(0)">Achte auf die <em>Reihenfolge</em>.</p>',
+                    'criteria' => [null, '<p><strong>Zeitbedarf</strong> begründen</p>'],
+                ],
                 'blocks' => [
                     ['type' => 'comparison', 'title' => 'Optionen', 'text' => "Option|Kosten\nA|10"],
                     ['type' => 'explanation', 'title' => 'Erläuterung', 'text' => 'Kriterien', 'html' => '<ul><li>Kriterien</li></ul>'],
@@ -59,6 +65,9 @@ class ExerciseEditorTest extends TestCase
 
         $this->get($address($first))->assertInertia(fn ($page) => $page
             ->where('exercise.prompt_html', '<p><strong>Begründe</strong> deine Wahl.</p>')
+            ->where('exercise.hint', 'Achte auf die Reihenfolge.')
+            ->where('exercise.formatted.hint', '<p>Achte auf die <em>Reihenfolge</em>.</p>')
+            ->where('exercise.formatted.criteria', [null, '<p><strong>Zeitbedarf</strong> begründen</p>'])
             ->where('exercise.blocks.0.type', 'comparison')
             ->where('exercise.blocks.1.html', '<ul><li>Kriterien</li></ul>')
             ->where('exercise.blocks.2.text', "flowchart TD\nA --> B")

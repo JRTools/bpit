@@ -43,6 +43,15 @@ class SaveLearningExercise extends Tool
                     'html' => $schema->string()->nullable()->description('Beim Typ diagram die beschreibende Textalternative als HTML.'),
                 ])),
                 'solution' => $schema->string(),
+                'formatted' => $schema->object([
+                    'goal' => $schema->string()->nullable(),
+                    'case' => $schema->string()->nullable(),
+                    'explanation' => $schema->string()->nullable(),
+                    'example' => $schema->string()->nullable(),
+                    'hint' => $schema->string()->nullable(),
+                    'criteria' => $schema->array()->items($schema->string()->nullable()),
+                    'solution' => $schema->string()->nullable(),
+                ])->description('Optionales HTML. Klartextfelder als Rückfall beibehalten, Kriterien in derselben Reihenfolge.'),
             ])->required(),
         ];
     }

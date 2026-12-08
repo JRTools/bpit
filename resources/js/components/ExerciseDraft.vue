@@ -28,6 +28,9 @@ export type LearningExercise = {
     criteria?: string[];
     solution?: string;
     blocks?: LearningBlock[];
+    formatted?: Partial<Record<'goal' | 'case' | 'explanation' | 'example' | 'hint' | 'solution', string | null>> & {
+        criteria?: (string | null)[];
+    };
 };
 
 const props = defineProps<{ id: string; exercise: LearningExercise; area: string; savedAnswer: string; answerUrl?: string }>();
@@ -56,7 +59,7 @@ const checkedCriteria = ref<number[]>([]);
             {{ area }}<span v-if="savedAnswer.trim()"> · Entwurf gespeichert</span>
         </p>
         <h3 class="text-lg font-semibold">{{ exercise.title }}</h3>
-        <p v-if="exercise.goal">{{ exercise.goal }}</p>
+        <RichTextContent v-if="exercise.goal" :html="exercise.formatted?.goal" :text="exercise.goal" />
         <template v-if="!customBlocks.length">
         <nav v-if="guided" aria-label="Lernschritte" class="flex flex-wrap gap-2">
             <button v-for="(label, index) in steps" :key="label" type="button"
@@ -68,21 +71,21 @@ const checkedCriteria = ref<number[]>([]);
             </button>
         </nav>
 
-        <p v-if="exercise.case && (!guided || step <= 3)" class="rounded-md bg-muted p-4">{{ exercise.case }}</p>
+        <RichTextContent v-if="exercise.case && (!guided || step <= 3)" class="rounded-md bg-muted p-4" :html="exercise.formatted?.case" :text="exercise.case" />
         <div v-if="guided && step === 0" class="space-y-2">
             <label :for="id + '-decision'" class="block font-medium">Welche Variante würdest du zuerst prüfen? Begründe deine Wahl in einem Satz.</label>
             <textarea :id="id + '-decision'" v-model="firstDecision" rows="2"
                       class="w-full rounded-md border bg-background p-3" />
         </div>
 
-        <section v-if="exercise.explanation?.length && (!guided || step === 1)" class="space-y-2">
+        <section v-if="(exercise.formatted?.explanation || exercise.explanation?.length) && (!guided || step === 1)" class="space-y-2">
             <h4 class="font-medium">Erklärung</h4>
-            <p v-for="paragraph in exercise.explanation" :key="paragraph">{{ paragraph }}</p>
+            <RichTextContent :html="exercise.formatted?.explanation" :text="exercise.explanation?.join('\n\n')" />
         </section>
 
         <details v-if="exercise.example && (!guided || step === 1)" class="rounded-md border p-3">
             <summary class="cursor-pointer font-medium">Ausgearbeitetes Beispiel</summary>
-            <p class="mt-2">{{ exercise.example }}</p>
+            <RichTextContent class="mt-2" :html="exercise.formatted?.example" :text="exercise.example" />
         </details>
 
         <TimeBudget v-if="guided && step === 2" />
@@ -93,7 +96,7 @@ const checkedCriteria = ref<number[]>([]);
         </p>
         <details v-if="exercise.hint && (!guided || step === 3)" class="rounded-md border p-3">
             <summary class="cursor-pointer font-medium">Hinweis zur Bearbeitung</summary>
-            <p class="mt-2">{{ exercise.hint }}</p>
+            <RichTextContent class="mt-2" :html="exercise.formatted?.hint" :text="exercise.hint" />
         </details>
 
         </template>
@@ -127,9 +130,9 @@ const checkedCriteria = ref<number[]>([]);
         <details v-if="!guided && exercise.criteria?.length" class="rounded-md border p-3">
             <summary class="cursor-pointer font-medium">Bewertungsraster und Beispielantwort</summary>
             <ul class="mt-2 list-disc space-y-1 pl-5">
-                <li v-for="criterion in exercise.criteria" :key="criterion">{{ criterion }}</li>
+                <li v-for="(criterion, index) in exercise.criteria" :key="index"><RichTextContent :html="exercise.formatted?.criteria?.[index]" :text="criterion" /></li>
             </ul>
-            <p v-if="exercise.solution" class="mt-3">{{ exercise.solution }}</p>
+            <RichTextContent v-if="exercise.solution" class="mt-3" :html="exercise.formatted?.solution" :text="exercise.solution" />
         </details>
         <section v-if="guided && step === 4" class="space-y-4">
             <div v-if="draft.answer.trim()" class="space-y-1">
@@ -139,15 +142,15 @@ const checkedCriteria = ref<number[]>([]);
             <p v-else class="text-sm text-muted-foreground">Unter „Anwenden“ kannst du deine Lösung formulieren.</p>
             <fieldset v-if="exercise.criteria?.length" class="space-y-2">
                 <legend class="mb-2 font-semibold">Welche Kriterien erfüllt deine Antwort?</legend>
-                <label v-for="(criterion, index) in exercise.criteria" :key="index" class="flex items-start gap-2 rounded-md border p-3">
-                    <input v-model="checkedCriteria" type="checkbox" :value="index" class="mt-1" />
-                    <span>{{ criterion }}</span>
-                </label>
+                <div v-for="(criterion, index) in exercise.criteria" :key="index" class="flex items-start gap-2 rounded-md border p-3">
+                    <input v-model="checkedCriteria" type="checkbox" :value="index" class="mt-1" :aria-labelledby="id + '-criterion-' + index" />
+                    <RichTextContent :id="id + '-criterion-' + index" :html="exercise.formatted?.criteria?.[index]" :text="criterion" />
+                </div>
                 <p role="status" class="text-sm text-muted-foreground">{{ checkedCriteria.length }} von {{ exercise.criteria.length }} Kriterien markiert</p>
             </fieldset>
             <details v-if="exercise.solution" class="rounded-md border p-3">
                 <summary class="cursor-pointer font-medium">Musterlösung ansehen</summary>
-                <p class="mt-2 whitespace-pre-wrap">{{ exercise.solution }}</p>
+                <RichTextContent class="mt-2 whitespace-pre-wrap" :html="exercise.formatted?.solution" :text="exercise.solution" />
             </details>
         </section>
         <div v-if="guided" class="flex items-center justify-between gap-3">

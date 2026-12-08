@@ -49,7 +49,7 @@ const table = computed(() => block.value?.text?.split(/\r?\n/)
             <RichTextContent :html="exercise.prompt_html" :text="exercise.prompt" />
             <details v-if="exercise.hint" class="rounded-md border p-3">
                 <summary class="cursor-pointer">Hinweis anzeigen</summary>
-                <p class="mt-2 whitespace-pre-wrap">{{ exercise.hint }}</p>
+                <RichTextContent class="mt-2 whitespace-pre-wrap" :html="exercise.formatted?.hint" :text="exercise.hint" />
             </details>
             <slot name="task" />
         </template>
@@ -57,14 +57,15 @@ const table = computed(() => block.value?.text?.split(/\r?\n/)
             <p v-if="answer.trim()" class="whitespace-pre-wrap rounded-md bg-muted p-3">{{ answer }}</p>
             <fieldset v-if="exercise.criteria?.length" class="space-y-2">
                 <legend class="mb-2 font-semibold">Welche Kriterien erfüllt deine Antwort?</legend>
-                <label v-for="(criterion, index) in exercise.criteria" :key="index" class="flex items-start gap-2">
-                    <input v-model="checked" type="checkbox" :value="index" class="mt-1" /> {{ criterion }}
-                </label>
+                <div v-for="(criterion, index) in exercise.criteria" :key="index" class="flex items-start gap-2">
+                    <input v-model="checked" type="checkbox" :value="index" class="mt-1" :aria-label="criterion" />
+                    <RichTextContent :html="exercise.formatted?.criteria?.[index]" :text="criterion" />
+                </div>
                 <p role="status" class="text-sm text-muted-foreground">{{ checked.length }} von {{ exercise.criteria.length }} Kriterien markiert</p>
             </fieldset>
             <details v-if="exercise.solution" class="rounded-md border p-3">
                 <summary class="cursor-pointer">Musterlösung ansehen</summary>
-                <p class="mt-2 whitespace-pre-wrap">{{ exercise.solution }}</p>
+                <RichTextContent class="mt-2 whitespace-pre-wrap" :html="exercise.formatted?.solution" :text="exercise.solution" />
             </details>
         </template>
         <div class="flex justify-between gap-3">

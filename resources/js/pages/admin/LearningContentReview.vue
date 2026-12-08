@@ -46,19 +46,19 @@ function setPublication(published: boolean) {
             <LearningBlocks v-if="exercise.blocks?.length" :blocks="exercise.blocks" :exercise="exercise" :answer="''" />
             <section v-if="exercise.goal" class="space-y-2">
                 <h2 class="font-semibold">Lernziel</h2>
-                <p>{{ exercise.goal }}</p>
+                <RichTextContent :html="exercise.formatted?.goal" :text="exercise.goal" />
             </section>
             <section v-if="exercise.case" class="space-y-2">
                 <h2 class="font-semibold">Fallbeschreibung</h2>
-                <p class="whitespace-pre-line">{{ exercise.case }}</p>
+                <RichTextContent class="whitespace-pre-line" :html="exercise.formatted?.case" :text="exercise.case" />
             </section>
-            <section v-if="exercise.explanation?.length" class="space-y-2">
+            <section v-if="(exercise.formatted?.explanation || exercise.explanation?.length)" class="space-y-2">
                 <h2 class="font-semibold">Erklärung</h2>
-                <p v-for="(paragraph, index) in exercise.explanation" :key="index" class="whitespace-pre-line">{{ paragraph }}</p>
+                <RichTextContent :html="exercise.formatted?.explanation" :text="exercise.explanation?.join('\n\n')" />
             </section>
             <section v-if="exercise.example" class="space-y-2">
                 <h2 class="font-semibold">Beispiel</h2>
-                <p class="whitespace-pre-line">{{ exercise.example }}</p>
+                <RichTextContent class="whitespace-pre-line" :html="exercise.formatted?.example" :text="exercise.example" />
             </section>
             <section class="space-y-2">
                 <h2 class="font-semibold">Aufgabe</h2>
@@ -66,17 +66,17 @@ function setPublication(published: boolean) {
             </section>
             <section v-if="exercise.hint" class="space-y-2">
                 <h2 class="font-semibold">Hinweis</h2>
-                <p class="whitespace-pre-line">{{ exercise.hint }}</p>
+                <RichTextContent class="whitespace-pre-line" :html="exercise.formatted?.hint" :text="exercise.hint" />
             </section>
             <section v-if="exercise.criteria?.length" class="space-y-2">
                 <h2 class="font-semibold">Bewertungsraster</h2>
                 <ul class="list-disc space-y-1 pl-5">
-                    <li v-for="(criterion, index) in exercise.criteria" :key="index">{{ criterion }}</li>
+                    <li v-for="(criterion, index) in exercise.criteria" :key="index"><RichTextContent :html="exercise.formatted?.criteria?.[index]" :text="criterion" /></li>
                 </ul>
             </section>
             <section v-if="exercise.solution" class="space-y-2">
                 <h2 class="font-semibold">Musterlösung</h2>
-                <p class="whitespace-pre-line">{{ exercise.solution }}</p>
+                <RichTextContent class="whitespace-pre-line" :html="exercise.formatted?.solution" :text="exercise.solution" />
             </section>
             <section v-if="exercise.reference || exercise.reference_url" class="space-y-2">
                 <h2 class="font-semibold">Verordnungsbezug</h2>

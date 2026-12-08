@@ -5,6 +5,7 @@ import 'tinymce/models/dom/model';
 import 'tinymce/themes/silver';
 import 'tinymce/plugins/lists';
 import 'tinymce/plugins/link';
+import 'tinymce/plugins/table';
 import 'tinymce/skins/ui/oxide/skin.css';
 import contentStyle from 'tinymce/skins/content/default/content.css?inline';
 import contentUiStyle from 'tinymce/skins/ui/oxide/content.css?inline';
@@ -43,11 +44,15 @@ const config = computed(() => ({
     skin: false as const,
     content_css: false as const,
     content_style: contentStyle + contentUiStyle,
-    plugins: props.options ? 'lists link bpitblocks' : 'lists link',
-    toolbar: 'blocks | bold italic | bullist numlist | link | undo redo' + (props.options ? ' | bpitblocks' : ''),
-    block_formats: 'Absatz=p;Überschrift 2=h2;Überschrift 3=h3;Überschrift 4=h4;Zitat=blockquote',
-    valid_elements: 'p,br,h2,h3,h4,strong,em,ul,ol,li,blockquote,a[href|title]',
+    plugins: props.options ? 'lists link table bpitblocks' : 'lists link table',
+    toolbar: 'blocks | bold italic | bullist numlist | link table | undo redo' + (props.options ? ' | bpitblocks' : ''),
+    block_formats: 'Absatz=p;Überschrift 2=h2;Überschrift 3=h3;Überschrift 4=h4;Zitat=blockquote;Codeblock=pre',
+    valid_elements: 'p,br,h2,h3,h4,strong,em,ul,ol,li,blockquote,pre,code,table,caption,thead,tbody,tfoot,tr,th[colspan|rowspan|scope],td[colspan|rowspan],a[href|title]',
     link_target_list: false as const,
+    table_style_by_css: false,
+    table_advtab: false,
+    table_row_advtab: false,
+    table_cell_advtab: false,
     elementpath: false,
     convert_urls: false,
     setup(editor: TinyEditor) {
