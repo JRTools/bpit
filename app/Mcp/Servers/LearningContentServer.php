@@ -6,6 +6,7 @@ use App\Mcp\Tools\GetLearningExercise;
 use App\Mcp\Tools\ListCurricula;
 use App\Mcp\Tools\ListLearningExercises;
 use App\Mcp\Tools\ManageCurriculum;
+use App\Mcp\Tools\ManageSitePage;
 use App\Mcp\Tools\ManageStudyPath;
 use App\Mcp\Tools\ReadCurriculum;
 use App\Mcp\Tools\SaveLearningExercise;
@@ -16,8 +17,8 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Version;
 
 #[Name('BPIT Lerninhalte')]
-#[Version('1.0.0')]
-#[Instructions('Verwaltet BPIT-Lehrpläne, Lernziele, Zuordnungen, Lerneinheiten und eigenständige Lernpfade. Neue Einheiten sind Entwürfe. Veröffentliche sie separat nach der Prüfung. Verwende für Änderungen, die bestehende Antworten fachlich entwerten würden, eine neue ID.')]
+#[Version('1.1.0')]
+#[Instructions('Verwaltet BPIT-Lehrpläne, Lernziele, Zuordnungen, Lerneinheiten, eigenständige Lernpfade und Webseiten. Neue Einheiten sind Entwürfe. Veröffentliche sie separat nach der Prüfung. Verwende für Änderungen, die bestehende Antworten fachlich entwerten würden, eine neue ID.')]
 class LearningContentServer extends Server
 {
     protected array $tools = [
@@ -29,5 +30,6 @@ class LearningContentServer extends Server
         ReadCurriculum::class,
         ManageCurriculum::class,
         ManageStudyPath::class,
+        ManageSitePage::class,
     ];
 }
