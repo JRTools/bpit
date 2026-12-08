@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RichTextContent from '@/components/RichTextContent.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import LearningBlocks from '@/components/LearningBlocks.vue';
 import type { LearningExercise } from '@/components/ExerciseDraft.vue';
@@ -61,7 +62,7 @@ function setPublication(published: boolean) {
             </section>
             <section class="space-y-2">
                 <h2 class="font-semibold">Aufgabe</h2>
-                <p class="whitespace-pre-line">{{ exercise.prompt }}</p>
+                <RichTextContent :html="exercise.prompt_html" :text="exercise.prompt" />
             </section>
             <section v-if="exercise.hint" class="space-y-2">
                 <h2 class="font-semibold">Hinweis</h2>

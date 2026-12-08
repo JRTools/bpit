@@ -29,11 +29,11 @@ class SitePageController extends Controller
             ? SitePage::query()->visibleTo($request->user())
                 ->join('site_page_entries as entry', 'entry.entry_id', '=', 'site_pages.id')
                 ->where('entry.collection_id', $page->id)->where('site_pages.kind', 'page')
-                ->orderBy('entry.position')->get(['site_pages.title', 'site_pages.body'])
+                ->orderBy('entry.position')->get(['site_pages.title', 'site_pages.body', 'site_pages.body_html'])
             : [];
 
         return Inertia::render('site/Content', [
-            'page' => $page->only(['title', 'body']),
+            'page' => $page->only(['title', 'body', 'body_html']),
             'entries' => $entries,
         ]);
     }

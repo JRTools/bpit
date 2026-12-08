@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RichTextContent from '@/components/RichTextContent.vue';
 import { computed, ref, watch } from 'vue';
 import TimeBudget from '@/components/TimeBudget.vue';
 import type { LearningBlock, LearningExercise } from '@/components/ExerciseDraft.vue';
@@ -32,11 +33,16 @@ const table = computed(() => block.value?.text?.split(/\r?\n/)
                 <tbody class="divide-y"><tr v-for="(row, index) in table.slice(1)" :key="index"><td v-for="(cell, column) in row" :key="column" class="p-3">{{ cell }}</td></tr></tbody>
             </table>
         </div>
-        <p v-else-if="block.text" class="whitespace-pre-wrap" :class="{ 'rounded-md bg-muted p-4': block.type === 'case' }">{{ block.text }}</p>
+        <RichTextContent
+            v-else
+            :html="block.html"
+            :text="block.text"
+            :class="{ 'rounded-md bg-muted p-4': block.type === 'case' }"
+        />
 
         <TimeBudget v-if="block.type === 'timeline'" :key="current" />
         <template v-if="block.type === 'task'">
-            <p class="whitespace-pre-wrap">{{ exercise.prompt }}</p>
+            <RichTextContent :html="exercise.prompt_html" :text="exercise.prompt" />
             <details v-if="exercise.hint" class="rounded-md border p-3">
                 <summary class="cursor-pointer">Hinweis anzeigen</summary>
                 <p class="mt-2 whitespace-pre-wrap">{{ exercise.hint }}</p>

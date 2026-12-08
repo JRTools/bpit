@@ -21,6 +21,7 @@ class SitePageTest extends TestCase
             $this->post('/admin/site-pages', [
                 'title' => $slug, 'slug' => $slug, 'kind' => $entries ? 'collection' : 'page',
                 'visibility' => $level, 'published' => $published, 'body' => 'Text für '.$slug,
+                'body_html' => $slug === 'allgemein' ? '<p><em>Text</em> <a href="javascript:void(0)">Link</a></p>' : null,
                 'menu_label' => $slug, 'menu_position' => 0, 'entries' => $entries,
             ])->assertSessionHasNoErrors()->assertRedirect();
 
@@ -41,6 +42,7 @@ class SitePageTest extends TestCase
         $this->get('/')->assertInertia(fn ($page) => $page->component('site/Content')
             ->where('page.title', 'startseite')->has('entries', 1)
             ->where('entries.0.title', 'allgemein')
+            ->where('entries.0.body_html', '<p><em>Text</em> <a>Link</a></p>')
             ->where('siteMenu', fn ($menu) => collect($menu)->pluck('title')->all() === ['allgemein', 'startseite']));
 
         $this->actingAs($member)->get('/info/sammlung')->assertInertia(fn ($page) => $page

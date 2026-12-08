@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import RichTextEditor from '@/components/RichTextEditor.vue';
+import { textToEditorHtml } from '@/lib/richText';
 import LearningBlocks from '@/components/LearningBlocks.vue';
 import type { LearningBlock, LearningExercise } from '@/components/ExerciseDraft.vue';
 
@@ -29,12 +31,24 @@ const search = ref('');
 const results = ref<ObjectiveHit[]>([]);
 const searchMessage = ref('');
 const preview = ref(false);
+const blockKeys = new WeakMap<LearningBlock, number>();
+let nextBlockKey = 0;
+function blockKey(block: LearningBlock) {
+    if (!blockKeys.has(block)) blockKeys.set(block, nextBlockKey++);
+    return blockKeys.get(block);
+}
 const types: Record<LearningBlock['type'], string> = {
     case: 'Fallkarte', explanation: 'Erklärung', comparison: 'Vergleichstabelle',
     timeline: 'Zeitbudget', task: 'Antwortaufgabe', rubric: 'Bewertungsraster',
 };
 const roles = { explain: 'Erklären', practice: 'Üben', assess: 'Überprüfen' };
+const promptHtml = ref(form.content.prompt_html ?? textToEditorHtml(form.content.prompt));
 const selectedType = ref<LearningBlock['type']>('case');
+const canAdd = (type: LearningBlock['type']) => form.content.blocks.length < 24
+    && (!['task', 'rubric'].includes(type) || !form.content.blocks.some(block => block.type === type));
+const blockOptions = computed(() => (Object.keys(types) as LearningBlock['type'][])
+    .filter(canAdd)
+    .map(type => ({ label: types[type], add: () => addBlock(type) })));
 const areasForTrack = computed(() => Object.entries(props.areas).filter(([, area]) => !area.track || area.track === form.track));
 const previewExercise = computed<LearningExercise>(() => ({ ...form.content, track: form.track, exam_section: form.exam_section }));
 const legacyFields = [
@@ -49,8 +63,9 @@ function move(index: number, offset: number) {
     if (target < 0 || target >= order.length) return;
     [order[index], order[target]] = [order[target], order[index]];
 }
-function addBlock() {
-    form.content.blocks.push({ type: selectedType.value, title: types[selectedType.value], text: '' });
+function addBlock(type: LearningBlock['type']) {
+    if (!canAdd(type)) return;
+    form.content.blocks.push({ type, title: types[type], text: '' });
 }
 async function findObjectives() {
     searchMessage.value = '';
@@ -74,6 +89,11 @@ function replaceLines(field: 'explanation' | 'criteria', event: Event) {
     const input = event.target as HTMLTextAreaElement;
     form.content[field] = input.value.split(/\r?\n/);
 }
+function updatePrompt(text: string) {
+    form.content.prompt = text;
+    form.content.prompt_html = promptHtml.value;
+}
+
 function save() {
     form.revision = props.revision;
     form.transform(data => {
@@ -114,9 +134,10 @@ function save() {
                         <option v-for="[id, area] in areasForTrack" :key="id" :value="Number(id)">§ {{ id }} · {{ area.title }}</option>
                     </select>
                 </label>
-                <label class="block space-y-1 sm:col-span-2">Aufgabe
-                    <textarea v-model="form.content.prompt" required rows="3" class="block w-full rounded-md border bg-background p-2" />
-                </label>
+                <div class="space-y-1 sm:col-span-2">
+                    <p>Aufgabe</p>
+                    <RichTextEditor v-model="promptHtml" label="Aufgabe" :options="blockOptions" @text="updatePrompt" />
+                </div>
                 <details class="space-y-3 sm:col-span-2">
                     <summary class="cursor-pointer">Erklärung, Hilfen und Bewertung bearbeiten</summary>
                     <label v-for="{ field, label } in legacyFields" :key="field" class="block space-y-1">{{ label }}
@@ -136,7 +157,7 @@ function save() {
 
             <section class="space-y-4 rounded-xl border bg-card p-5">
                 <h2 class="text-lg font-semibold">Lernschritte</h2>
-                <div v-for="(block, index) in form.content.blocks" :key="index" class="space-y-2 rounded-md border p-3">
+                <div v-for="(block, index) in form.content.blocks" :key="blockKey(block)" class="space-y-2 rounded-md border p-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="text-sm font-medium">{{ index + 1 }}. {{ types[block.type] }}</span>
                         <div class="flex flex-wrap gap-3 text-sm">
@@ -148,16 +169,25 @@ function save() {
                     <label class="block space-y-1 text-sm">Überschrift
                         <input v-model="block.title" required maxlength="120" class="block w-full rounded-md border bg-background p-2" />
                     </label>
-                    <label class="block space-y-1 text-sm">
-                        {{ block.type === 'comparison' ? 'Tabellenzeilen mit | zwischen den Spalten. Erste Zeile ist die Kopfzeile.' : 'Text oder Arbeitsanweisung' }}
+                    <label v-if="block.type === 'comparison'" class="block space-y-1 text-sm">
+                        Tabellenzeilen mit | zwischen den Spalten. Erste Zeile ist die Kopfzeile.
                         <textarea v-model="block.text" rows="3" maxlength="8000" class="block w-full rounded-md border bg-background p-2" />
                     </label>
+                    <div v-else class="space-y-1 text-sm">
+                        <p>Text oder Arbeitsanweisung</p>
+                        <RichTextEditor
+                            :model-value="block.html ?? textToEditorHtml(block.text)"
+                            label="Text oder Arbeitsanweisung"
+                            @update:model-value="block.html = $event"
+                            @text="block.text = $event"
+                        />
+                    </div>
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <select v-model="selectedType" aria-label="Baustein auswählen" class="rounded-md border bg-background p-2">
-                        <option v-for="(label, kind) in types" :key="kind" :value="kind">{{ label }}</option>
+                        <option v-for="(label, kind) in types" :key="kind" :value="kind" :disabled="!canAdd(kind)">{{ label }}</option>
                     </select>
-                    <button type="button" class="rounded-md border px-3 py-2" @click="addBlock">Baustein hinzufügen</button>
+                    <button type="button" class="rounded-md border px-3 py-2" :disabled="!canAdd(selectedType)" @click="addBlock(selectedType)">Baustein hinzufügen</button>
                     <button v-if="form.content.blocks.length" type="button" class="rounded-md border px-3 py-2" @click="preview = !preview">{{ preview ? 'Vorschau schließen' : 'Lernvorschau öffnen' }}</button>
                 </div>
                 <LearningBlocks v-if="preview && form.content.blocks.length" :blocks="form.content.blocks" :exercise="previewExercise" answer="" />

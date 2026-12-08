@@ -179,3 +179,15 @@ php artisan bpit:user:temporary-password person@example.org
 ```
 
 Der Befehl fragt das Passwort verdeckt ab. BPIT verlangt nach der Anmeldung den Wechsel auf ein anderes Passwort, bevor das Konto Inhalte oder MCP-Tools verwenden kann.
+
+### TinyMCE in der Redaktion
+
+Der Frontend-Build bündelt TinyMCE 8 und das BPIT-Menü „Baustein einfügen“
+lokal. Die Integration verwendet die GPL-Option (GPL-2.0-or-later).
+Versionsstand und Bezugsquelle von TinyMCE stehen in `package-lock.json`.
+Die Lizenzhinweise des Editors liegen unter `public/licenses/`.
+
+Für das Update sind die Composer-Abhängigkeiten, der Frontend-Build und
+`php artisan migrate --force` erforderlich. Bestehende Klartexte bleiben
+lesbar. Formatierte Inhalte werden über das Redaktionssystem in MariaDB
+gespeichert.
