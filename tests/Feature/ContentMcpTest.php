@@ -132,6 +132,48 @@ class ContentMcpTest extends TestCase
             ->assertJsonPath('result.structuredContent.has_published_content', false);
     }
 
+    public function test_mcp_imports_details_idempotently_and_reports_published_coverage(): void
+    {
+        Passport::actingAs(User::factory()->create(['is_admin' => true]), ['mcp:use']);
+        $call = fn (string $name, array $arguments) => $this->postJson('/mcp/learning-content', [
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'tools/call',
+            'params' => ['name' => $name, 'arguments' => $arguments],
+        ], ['Accept' => 'application/json, text/event-stream', 'Authorization' => 'Bearer test-token'])->assertOk();
+
+        $plan = $call('manage_curriculum', ['action' => 'save_plan', 'title' => 'Testplan'])
+            ->json('result.structuredContent.curriculum_id');
+        $create = ['action' => 'save_objective', 'curriculum_id' => $plan];
+        $parent = $call('manage_curriculum', [...$create, 'objective' => 'Anforderung'])
+            ->json('result.structuredContent.objective_id');
+        $details = [
+            ...$create, 'parent_objective_id' => $parent, 'objective' => 'Detail',
+            'source' => 'Testausgabe', 'source_reference' => '1.1.1', 'competency_level' => 'anwenden',
+        ];
+        $child = $call('manage_curriculum', $details)->json('result.structuredContent.objective_id');
+        $call('manage_curriculum', $details)->assertJsonPath('result.structuredContent.objective_id', $child);
+
+        $call('save_learning_exercise', [
+            'id' => 'objective-detail-test', 'track' => 'infrastructure', 'position' => 1,
+            'content' => ['title' => 'Test', 'prompt' => 'Test'],
+        ])->assertJsonPath('result.structuredContent.saved', true);
+        $call('manage_curriculum', [
+            'action' => 'set_link', 'curriculum_id' => $plan, 'objective_id' => $child,
+            'target' => 'exercise', 'exercise_id' => 'objective-detail-test', 'linked' => true,
+        ]);
+        $inspect = ['curriculum_id' => $plan, 'objective_id' => $parent];
+        $call('read_curriculum', $inspect)
+            ->assertJsonPath('result.structuredContent.detail_count', 1)
+            ->assertJsonPath('result.structuredContent.linked_detail_count', 1)
+            ->assertJsonPath('result.structuredContent.published_detail_count', 0)
+            ->assertJsonPath('result.structuredContent.details.0.competency_level', 'anwenden');
+
+        $call('set_exercise_publication', ['id' => 'objective-detail-test', 'published' => true]);
+        $call('read_curriculum', $inspect)
+            ->assertJsonPath('result.structuredContent.published_detail_count', 1);
+    }
+
     public function test_admin_can_save_and_publish_content_for_learners(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);

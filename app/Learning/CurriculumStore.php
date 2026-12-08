@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Shared authorization and persistence for the browser and MCP workflows. */
 class CurriculumStore
@@ -45,9 +46,27 @@ class CurriculumStore
             return [$objective->id => [
                 'id' => $objective->id,
                 'objective' => $objective->objective,
+                'parent_objective_id' => $objective->parent_objective_id,
+                'source' => $objective->source,
+                'source_reference' => $objective->source_reference,
+                'competency_level' => $objective->competency_level,
                 'exercises' => $exercises,
                 'has_published_content' => collect($exercises)->contains('published', true),
             ]];
+        });
+
+        $detailIds = $objectives->whereNotNull('parent_objective_id')->groupBy('parent_objective_id');
+        $objectivesById = $objectivesById->map(function (array $goal) use ($detailIds, $objectivesById): array {
+            $details = $detailIds->get($goal['id'], collect())->map(
+                fn (object $detail) => $objectivesById->get($detail->id),
+            );
+
+            return [
+                ...$goal,
+                'detail_count' => $details->count(),
+                'linked_detail_count' => $details->filter(fn (array $detail) => $detail['exercises'] !== [])->count(),
+                'published_detail_count' => $details->where('has_published_content', true)->count(),
+            ];
         });
 
         return [
@@ -139,17 +158,59 @@ class CurriculumStore
             'id' => ['sometimes', 'required', 'integer', 'min:1'],
             'item_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'objective' => ['required', 'string', 'max:4000'],
+            'parent_objective_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'source' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'source_reference' => ['sometimes', 'nullable', 'string', 'max:160'],
+            'competency_level' => ['sometimes', 'nullable', 'string', 'max:160'],
         ]);
 
-        return DB::transaction(function () use ($id, $data): int {
+        return DB::transaction(function () use ($user, $id, $data): int {
+            DB::table('curricula')->where('id', $id)->lockForUpdate()->first();
+            $this->plan($user, $id, write: true);
+            $goals = DB::table('curriculum_objectives')->where('curriculum_id', $id);
+            $existing = null;
+
             if (isset($data['id'])) {
-                $objective = (int) $data['id'];
-                $this->objective($id, $objective);
-                DB::table('curriculum_objectives')->where('id', $objective)->update(['objective' => $data['objective']]);
+                $existing = (clone $goals)->where('id', $data['id'])->first();
+                abort_unless($existing, 404);
+            } elseif (isset($data['source'], $data['source_reference'])) {
+                $existing = (clone $goals)->where('source', $data['source'])
+                    ->where('source_reference', $data['source_reference'])->first();
+            }
+
+            $values = ['objective' => $data['objective']];
+            foreach (['parent_objective_id', 'source', 'source_reference', 'competency_level'] as $field) {
+                if (array_key_exists($field, $data)) {
+                    $values[$field] = $data[$field];
+                }
+            }
+            $effective = [...(array) $existing, ...$values];
+            $parentId = $effective['parent_objective_id'] ?? null;
+            if ($parentId !== null) {
+                $parent = (clone $goals)->where('id', $parentId)->first();
+                if (! $parent || $parent->parent_objective_id !== null || (int) $parentId === (int) ($existing->id ?? 0)
+                    || ($existing && (clone $goals)->where('parent_objective_id', $existing->id)->exists())) {
+                    throw ValidationException::withMessages([
+                        'parent_objective_id' => 'Wähle ein anderes übergeordnetes Lernziel aus diesem Lehrplan.',
+                    ]);
+                }
+            }
+
+            $source = $effective['source'] ?? null;
+            $reference = $effective['source_reference'] ?? null;
+            if (($source === null) !== ($reference === null)) {
+                throw ValidationException::withMessages(['source_reference' => 'Quelle und Fundstelle gehören zusammen.']);
+            }
+            if ($source !== null && (clone $goals)->where('source', $source)->where('source_reference', $reference)
+                ->when($existing, fn ($query) => $query->where('id', '!=', $existing->id))->exists()) {
+                throw ValidationException::withMessages(['source_reference' => 'Diese Fundstelle ist im Lehrplan bereits vorhanden.']);
+            }
+
+            if ($existing) {
+                $objective = (int) $existing->id;
+                (clone $goals)->where('id', $objective)->update($values);
             } else {
-                $objective = DB::table('curriculum_objectives')->insertGetId([
-                    'curriculum_id' => $id, 'objective' => $data['objective'],
-                ]);
+                $objective = DB::table('curriculum_objectives')->insertGetId([...$values, 'curriculum_id' => $id]);
             }
             if (isset($data['item_id'])) {
                 $item = (int) $data['item_id'];

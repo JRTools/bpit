@@ -40,14 +40,17 @@ class ReadCurriculum extends Tool
         if (isset($data['item_id'])) {
             $item = collect($plan['items'])->firstWhere('id', (int) $data['item_id']);
             return $item
-                ? Response::structured(['item' => $item, 'objectives' => $objectives->whereIn('id', $item['objective_ids'])->values()->all()])
+                ? Response::structured(['item' => $item, 'objectives' => $objectives->filter(fn (array $goal) => in_array($goal['id'], $item['objective_ids']) || in_array($goal['parent_objective_id'], $item['objective_ids']))->values()->all()])
                 : Response::make(Response::error('Gliederungspunkt im Lehrplan nicht gefunden.'));
         }
 
         if (isset($data['objective_id'])) {
             $objective = $objectives->firstWhere('id', (int) $data['objective_id']);
             return $objective
-                ? Response::structured($objective)
+                ? Response::structured([
+                    ...$objective,
+                    'details' => $objectives->where('parent_objective_id', (int) $data['objective_id'])->values()->all(),
+                ])
                 : Response::make(Response::error('Lernziel im Lehrplan nicht gefunden.'));
         }
 
