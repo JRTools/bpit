@@ -33,7 +33,7 @@ export type LearningExercise = {
     };
 };
 
-const props = defineProps<{ id: string; exercise: LearningExercise; area: string; savedAnswer: string; answerUrl?: string }>();
+const props = defineProps<{ id: string; exercise: LearningExercise; area: string; savedAnswer: string; answerUrl?: string; embedded?: boolean }>();
 const draft = useForm({ answer: props.savedAnswer });
 const guided = computed(() => props.id === 'migration-options-v1');
 const steps = ['Entscheiden', 'Verstehen', 'Ausprobieren', 'Anwenden', 'Auswerten'];
@@ -54,11 +54,11 @@ const checkedCriteria = ref<number[]>([]);
 </script>
 
 <template>
-    <article :id="'unit-' + id" class="scroll-mt-24 space-y-4 rounded-xl border bg-card p-5">
-        <p class="text-sm text-muted-foreground">
-            {{ area }}<span v-if="savedAnswer.trim()"> · Entwurf gespeichert</span>
+    <article :id="'unit-' + id" class="scroll-mt-24 space-y-4" :class="{ 'rounded-xl border bg-card p-5': !embedded }">
+        <p v-if="!embedded || savedAnswer.trim()" class="text-sm text-muted-foreground">
+            <span v-if="!embedded">{{ area }}</span><span v-if="savedAnswer.trim()">{{ embedded ? '' : ' · ' }}Entwurf gespeichert</span>
         </p>
-        <h3 class="text-lg font-semibold">{{ exercise.title }}</h3>
+        <h3 v-if="!embedded" class="text-lg font-semibold">{{ exercise.title }}</h3>
         <RichTextContent v-if="exercise.goal" :html="exercise.formatted?.goal" :text="exercise.goal" />
         <template v-if="!customBlocks.length">
         <nav v-if="guided" aria-label="Lernschritte" class="flex flex-wrap gap-2">
@@ -114,6 +114,7 @@ const checkedCriteria = ref<number[]>([]);
             <span v-if="draft.recentlySuccessful" class="ml-3 text-sm" role="status">Gespeichert</span>
         </form>
             </template>
+            <template v-if="$slots.finish" #finish><slot name="finish" /></template>
         </LearningBlocks>
         <form v-if="!customBlocks.length && (!guided || step === 3)" class="space-y-3" @submit.prevent="draft.put(answerUrl ?? '/learning/answers/' + id, { preserveScroll: true })">
             <label :for="id" class="block text-sm font-medium">Deine Antwort</label>
@@ -153,15 +154,19 @@ const checkedCriteria = ref<number[]>([]);
                 <RichTextContent class="mt-2 whitespace-pre-wrap" :html="exercise.formatted?.solution" :text="exercise.solution" />
             </details>
         </section>
-        <div v-if="guided" class="flex items-center justify-between gap-3">
-            <button v-if="step > 0" type="button" class="rounded-md border px-3 py-2" @click="step--">Zurück</button>
+        <slot v-if="!guided || step === steps.length - 1" name="finish" />
+        <div v-if="guided" class="flex flex-wrap items-center justify-between gap-3">
+            <button v-if="step > 0" type="button" class="rounded-md border px-3 py-2" @click="step--">Voriger Abschnitt</button>
             <button v-if="step < steps.length - 1" type="button"
-                    class="ml-auto rounded-md bg-primary px-3 py-2 text-primary-foreground" @click="step++">Weiter</button>
+                    class="ml-auto rounded-md bg-primary px-3 py-2 text-primary-foreground" @click="step++">Nächster Abschnitt</button>
         </div>
 
         </template>
-        <a v-if="exercise.reference && exercise.reference_url" :href="exercise.reference_url"
-           class="inline-block text-sm text-muted-foreground underline underline-offset-4">{{ exercise.reference }}</a>
-        <p v-else-if="exercise.reference" class="text-sm text-muted-foreground">{{ exercise.reference }}</p>
+        <details v-if="exercise.reference" class="text-sm text-muted-foreground">
+            <summary class="cursor-pointer">Prüfungsbezug</summary>
+            <a v-if="exercise.reference_url" :href="exercise.reference_url"
+               class="mt-2 inline-block underline underline-offset-4">{{ exercise.reference }}</a>
+            <p v-else class="mt-2">{{ exercise.reference }}</p>
+        </details>
     </article>
 </template>
