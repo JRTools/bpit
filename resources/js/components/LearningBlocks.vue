@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import RichTextContent from '@/components/RichTextContent.vue';
 import { computed, ref, watch } from 'vue';
+import LearningDiagram from '@/components/LearningDiagram.vue';
 import TimeBudget from '@/components/TimeBudget.vue';
 import type { LearningBlock, LearningExercise } from '@/components/ExerciseDraft.vue';
 
@@ -33,6 +34,9 @@ const table = computed(() => block.value?.text?.split(/\r?\n/)
                 <tbody class="divide-y"><tr v-for="(row, index) in table.slice(1)" :key="index"><td v-for="(cell, column) in row" :key="column" class="p-3">{{ cell }}</td></tr></tbody>
             </table>
         </div>
+        <LearningDiagram v-else-if="block.type === 'diagram'" :source="block.text" :title="block.title">
+            <RichTextContent v-if="block.html" :html="block.html" />
+        </LearningDiagram>
         <RichTextContent
             v-else
             :html="block.html"

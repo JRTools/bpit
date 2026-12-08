@@ -3,6 +3,7 @@ import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
 import { textToEditorHtml } from '@/lib/richText';
+import DiagramEditor from '@/components/DiagramEditor.vue';
 import LearningBlocks from '@/components/LearningBlocks.vue';
 import type { LearningBlock, LearningExercise } from '@/components/ExerciseDraft.vue';
 
@@ -38,7 +39,7 @@ function blockKey(block: LearningBlock) {
     return blockKeys.get(block);
 }
 const types: Record<LearningBlock['type'], string> = {
-    case: 'Fallkarte', explanation: 'Erklärung', comparison: 'Vergleichstabelle',
+    case: 'Fallkarte', explanation: 'Erklärung', comparison: 'Vergleichstabelle', diagram: 'Diagramm',
     timeline: 'Zeitbudget', task: 'Antwortaufgabe', rubric: 'Bewertungsraster',
 };
 const roles = { explain: 'Erklären', practice: 'Üben', assess: 'Überprüfen' };
@@ -173,6 +174,11 @@ function save() {
                         Tabellenzeilen mit | zwischen den Spalten. Erste Zeile ist die Kopfzeile.
                         <textarea v-model="block.text" rows="3" maxlength="8000" class="block w-full rounded-md border bg-background p-2" />
                     </label>
+                    <div v-else-if="block.type === 'diagram'" class="space-y-2 text-sm">
+                        <DiagramEditor v-model="block.text" :title="block.title" />
+                        <p>Textbeschreibung zum Diagramm</p>
+                        <RichTextEditor :model-value="block.html ?? ''" label="Textbeschreibung zum Diagramm" @update:model-value="block.html = $event" />
+                    </div>
                     <div v-else class="space-y-1 text-sm">
                         <p>Text oder Arbeitsanweisung</p>
                         <RichTextEditor

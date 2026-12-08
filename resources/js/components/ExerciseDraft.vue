@@ -6,7 +6,7 @@ import LearningBlocks from '@/components/LearningBlocks.vue';
 import TimeBudget from '@/components/TimeBudget.vue';
 
 export type LearningBlock = {
-    type: 'case' | 'explanation' | 'comparison' | 'timeline' | 'task' | 'rubric';
+    type: 'case' | 'explanation' | 'comparison' | 'diagram' | 'timeline' | 'task' | 'rubric';
     title: string;
     text: string | null;
     html?: string | null;
