@@ -3,7 +3,12 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, ref } from 'vue';
 
 type Exercise = { id: string; title: string; track: string | null; published: boolean };
-type Objective = { id: number; objective: string; has_published_content: boolean; exercises: Exercise[] };
+type Objective = {
+    id: number; objective: string; parent_objective_id: number | null;
+    source: string | null; source_reference: string | null; competency_level: string | null;
+    has_published_content: boolean; exercises: Exercise[];
+    detail_count: number; linked_detail_count: number; published_detail_count: number;
+};
 type Item = { id: number; parent_id: number | null; title: string; reference: string | null; position: number; objective_ids: number[] };
 
 const props = defineProps<{
@@ -17,6 +22,18 @@ defineOptions({
 
 const base = computed(() => '/curricula/' + props.plan.id);
 const objectives = computed(() => new Map(props.plan.objectives.map(goal => [goal.id, goal])));
+const orderedObjectives = computed(() => {
+    const details = new Map<number, Objective[]>();
+    for (const goal of props.plan.objectives) {
+        if (goal.parent_objective_id !== null) {
+            const siblings = details.get(goal.parent_objective_id) ?? [];
+            siblings.push(goal);
+            details.set(goal.parent_objective_id, siblings);
+        }
+    }
+    return props.plan.objectives.filter(goal => goal.parent_objective_id === null)
+        .flatMap(goal => [goal, ...(details.get(goal.id) ?? [])]);
+});
 const tree = computed(() => {
     const byParent = new Map<number | null, Item[]>();
     for (const item of props.plan.items) {
@@ -39,16 +56,18 @@ const tree = computed(() => {
 const itemGaps = computed(() => props.plan.items.filter(item => item.objective_ids.length === 0).length);
 const unplaced = computed(() => {
     const linked = new Set(props.plan.items.flatMap(item => item.objective_ids));
-    return props.plan.objectives.filter(goal => !linked.has(goal.id)).length;
+    return props.plan.objectives.filter(goal => !linked.has(goal.id) && (goal.parent_objective_id === null || !linked.has(goal.parent_objective_id))).length;
 });
-const exerciseGaps = computed(() => props.plan.objectives.filter(goal => !goal.has_published_content).length);
+const exerciseGaps = computed(() => props.plan.objectives.filter(goal => goal.detail_count === 0 && !goal.has_published_content).length);
 
 const planForm = useForm({ id: props.plan.id, title: props.plan.title, description: props.plan.description ?? '', shared: props.plan.shared });
 const itemForm = useForm<{ id?: number; title: string; reference: string; position: number; parent_id?: number | null }>({
     id: undefined, title: '', reference: '', position: 0, parent_id: null,
 });
-const objectiveForm = useForm<{ id?: number; objective: string; item_id: number | null }>({
-    id: undefined, objective: '', item_id: null,
+const objectiveForm = useForm<{ id?: number; objective: string; item_id: number | null; parent_objective_id: number | null;
+    source: string | null; source_reference: string | null; competency_level: string | null }>({
+    id: undefined, objective: '', item_id: null, parent_objective_id: null,
+    source: null, source_reference: null, competency_level: null,
 });
 const linkForm = useForm<{
     target: 'item' | 'exercise'; objective_id: number | null; item_id?: number; exercise_id?: string; linked: boolean;
@@ -80,12 +99,16 @@ function editItem(item?: Item) {
     itemEditor.value?.scrollIntoView({ block: 'center' });
 }
 
-function editObjective(goal?: Objective, itemId?: number) {
+function editObjective(goal?: Objective, itemId?: number, parentId?: number) {
     objectiveForm.reset();
     objectiveForm.clearErrors();
     objectiveForm.id = goal?.id;
     objectiveForm.objective = goal?.objective ?? '';
     objectiveForm.item_id = itemId ?? null;
+    objectiveForm.parent_objective_id = goal?.parent_objective_id ?? parentId ?? null;
+    objectiveForm.source = goal?.source ?? null;
+    objectiveForm.source_reference = goal?.source_reference ?? null;
+    objectiveForm.competency_level = goal?.competency_level ?? null;
     if (objectiveEditor.value) objectiveEditor.value.open = true;
     objectiveEditor.value?.scrollIntoView({ block: 'center' });
 }
@@ -174,7 +197,7 @@ function unlinkItem(item: number, objective: number) {
                 <ul v-else class="list-disc space-y-1 pl-4 text-sm">
                     <li v-for="id in item.objective_ids" :key="id">
                         <a :href="'#goal-' + id" class="underline underline-offset-4">{{ objectives.get(id)?.objective }}</a>
-                        <span v-if="!objectives.get(id)?.has_published_content" class="ml-2 text-muted-foreground">Ohne veröffentlichten Inhalt</span>
+                        <span v-if="objectives.get(id)?.detail_count === 0 && !objectives.get(id)?.has_published_content" class="ml-2 text-muted-foreground">Ohne veröffentlichten Inhalt</span>
                         <button v-if="plan.editable" type="button" class="ml-2 underline" @click="unlinkItem(item.id, id)">Zuordnung lösen</button>
                     </li>
                 </ul>
@@ -214,11 +237,21 @@ function unlinkItem(item: number, objective: number) {
                 </button>
             </div>
             <p v-if="!plan.objectives.length" class="text-sm text-muted-foreground">Es sind noch keine Lernziele vorhanden.</p>
-            <article v-for="goal in plan.objectives" :id="'goal-' + goal.id" :key="goal.id"
-                     class="scroll-mt-24 space-y-2 rounded-lg border bg-card p-4">
+            <article v-for="goal in orderedObjectives" :id="'goal-' + goal.id" :key="goal.id"
+                     class="scroll-mt-24 space-y-2 rounded-lg border bg-card p-4" :class="{ 'ml-5': goal.parent_objective_id !== null }">
                 <h3 class="whitespace-pre-line font-semibold">{{ goal.objective }}</h3>
-                <p v-if="!goal.exercises.length" class="text-sm text-muted-foreground">Kein sichtbarer Lerninhalt zugeordnet.</p>
-                <ul v-else class="list-disc space-y-1 pl-4 text-sm">
+                <p v-if="goal.parent_objective_id !== null" class="text-sm text-muted-foreground">
+                    Detailziel zu <a :href="'#goal-' + goal.parent_objective_id" class="underline">{{ objectives.get(goal.parent_objective_id)?.objective }}</a>
+                </p>
+                <p v-if="goal.source || goal.competency_level" class="text-sm text-muted-foreground">
+                    {{ [goal.source, goal.source_reference, goal.competency_level].filter(Boolean).join(' · ') }}
+                </p>
+                <p v-if="goal.detail_count" class="text-sm font-medium">
+                    {{ goal.published_detail_count }} von {{ goal.detail_count }} Detailzielen mit veröffentlichtem Inhalt
+                    · {{ goal.linked_detail_count }} mit zugeordnetem Inhalt
+                </p>
+                <p v-if="!goal.exercises.length && goal.detail_count === 0" class="text-sm text-muted-foreground">Kein sichtbarer Lerninhalt zugeordnet.</p>
+                <ul v-if="goal.exercises.length" class="list-disc space-y-1 pl-4 text-sm">
                     <li v-for="exercise in goal.exercises" :key="exercise.id">
                         <Link v-if="exercise.published" :href="base + '/exercises/' + exercise.id" class="underline underline-offset-4">
                             {{ exercise.title }}
@@ -228,6 +261,7 @@ function unlinkItem(item: number, objective: number) {
                     </li>
                 </ul>
                 <div v-if="plan.editable" class="flex flex-wrap gap-3 text-sm">
+                    <button v-if="goal.parent_objective_id === null" type="button" class="underline" @click="editObjective(undefined, undefined, goal.id)">Detailziel anlegen</button>
                     <button type="button" class="underline" @click="editObjective(goal)">Lernziel bearbeiten</button>
                     <button type="button" class="underline" @click="openLink('exercise', goal.id)">Lerninhalt zuordnen</button>
                 </div>
@@ -237,6 +271,17 @@ function unlinkItem(item: number, objective: number) {
                 <form class="mt-4 space-y-2" @submit.prevent="saveObjective">
                     <label for="objective-text" class="block text-sm">Überprüfbares Lernziel</label>
                     <textarea id="objective-text" v-model="objectiveForm.objective" rows="3" required maxlength="4000" class="w-full rounded-md border bg-background p-2" />
+                    <label for="parent-objective" class="block text-sm">Übergeordnetes Lernziel</label>
+                    <select id="parent-objective" v-model="objectiveForm.parent_objective_id" class="w-full rounded-md border bg-background p-2">
+                        <option :value="null">Eigenständiges Lernziel</option>
+                        <option v-for="goal in plan.objectives.filter(goal => goal.parent_objective_id === null && goal.id !== objectiveForm.id)" :key="goal.id" :value="goal.id">{{ goal.objective }}</option>
+                    </select>
+                    <label for="objective-source" class="block text-sm">Quelle</label>
+                    <input id="objective-source" v-model="objectiveForm.source" maxlength="100" class="w-full rounded-md border bg-background p-2" />
+                    <label for="objective-source-reference" class="block text-sm">Fundstelle</label>
+                    <input id="objective-source-reference" v-model="objectiveForm.source_reference" maxlength="160" class="w-full rounded-md border bg-background p-2" />
+                    <label for="objective-level" class="block text-sm">Kompetenzniveau</label>
+                    <input id="objective-level" v-model="objectiveForm.competency_level" maxlength="160" class="w-full rounded-md border bg-background p-2" />
                     <label for="objective-item" class="block text-sm">Gliederungspunkt zuordnen</label>
                     <select id="objective-item" v-model="objectiveForm.item_id" class="w-full rounded-md border bg-background p-2">
                         <option :value="null">Keinen Punkt zusätzlich zuordnen</option>
