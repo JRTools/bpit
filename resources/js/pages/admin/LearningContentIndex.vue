@@ -33,12 +33,12 @@ defineOptions({
         <ul v-else class="divide-y overflow-hidden rounded-xl border bg-card">
             <li v-for="unit in exercises.data" :key="unit.id">
                 <Link :href="'/admin/learning-content/' + unit.id"
-                      class="flex flex-wrap items-center justify-between gap-3 p-5 hover:bg-muted/60">
-                    <div class="space-y-1">
+                      class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 p-4 hover:bg-muted/60 sm:p-5">
+                    <div class="min-w-0 space-y-1 wrap-anywhere">
                         <p class="font-medium">{{ unit.title }}</p>
                         <p class="text-sm text-muted-foreground">{{ unit.area }} · {{ unit.examArea ?? "Ohne Prüfungsbereich" }}</p>
                     </div>
-                    <span class="rounded-full border px-3 py-1 text-xs"
+                    <span class="justify-self-end rounded-full border px-3 py-1 text-xs whitespace-nowrap"
                           :class="unit.published ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'">
                         {{ unit.published ? 'Veröffentlicht' : 'Entwurf' }}
                     </span>
