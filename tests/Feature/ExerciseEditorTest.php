@@ -1,0 +1,65 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Learning\CurriculumStore;
+use App\Models\LearningExercise;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class ExerciseEditorTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_admin_creates_a_structured_draft_and_learners_can_resume_it_through_two_goals(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $student = User::factory()->create();
+        $plans = app(CurriculumStore::class);
+        $plan = $plans->savePlan($admin, ['title' => 'Gemeinsamer Lehrplan', 'shared' => true]);
+        $item = $plans->saveItem($admin, $plan, ['title' => 'Prüfungsbereich']);
+        $first = $plans->saveObjective($admin, $plan, ['objective' => 'Optionen vergleichen', 'item_id' => $item]);
+        $second = $plans->saveObjective($admin, $plan, ['objective' => 'Entscheidung begründen', 'item_id' => $item]);
+
+        $this->actingAs($student)->get('/admin/learning-content/create')->assertForbidden();
+        $this->actingAs($admin)->get('/admin/learning-content/objectives/search?q=Optionen')
+            ->assertOk()->assertJsonPath('0.id', $first);
+        $this->post('/admin/learning-content', [
+            'track' => null,
+            'exam_section' => 13,
+            'position' => 1,
+            'content' => ['title' => 'Fallentscheidung', 'prompt' => 'Begründe deine Wahl.',
+                'blocks' => [['type' => 'comparison', 'title' => 'Optionen', 'text' => "Option|Kosten\nA|10"]]],
+            'links' => [
+                ['id' => $first, 'learning_role' => 'practice', 'learning_position' => 2],
+                ['id' => $second, 'learning_role' => 'assess', 'learning_position' => 1],
+            ],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $exercise = LearningExercise::query()->sole();
+        $this->assertFalse($exercise->published);
+        $this->assertDatabaseCount('curriculum_objective_exercise', 2);
+        $this->assertDatabaseHas('curriculum_objective_exercise', [
+            'exercise_id' => $exercise->id, 'objective_id' => $second, 'learning_role' => 'assess',
+        ]);
+
+        $address = fn (int $goal): string => '/learn?'.http_build_query([
+            'plan' => $plan, 'goal' => $goal, 'exercise' => $exercise->id,
+        ]);
+        $this->actingAs($student)->get($address($first))->assertNotFound();
+        $exercise->published = true;
+        $exercise->save();
+
+        $this->get($address($first))->assertInertia(fn ($page) => $page
+            ->where('exercise.blocks.0.type', 'comparison')
+            ->where('goal.exercises.0.learning_role', 'practice'));
+        $this->put("/learn/answers/{$plan}/{$exercise->id}?goal={$first}", ['answer' => 'Meine Wahl'])
+            ->assertRedirect();
+        $this->get($address($second))->assertInertia(fn ($page) => $page
+            ->where('goal.exercises.0.learning_role', 'assess')
+            ->where('answer', 'Meine Wahl'));
+        $this->assertSame(1, DB::table('learning_answers')->count());
+    }
+}

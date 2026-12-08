@@ -41,6 +41,8 @@ class ManageCurriculum extends Tool
             'objective_id' => $schema->integer()->description('Lernziel für set_link.'),
             'target' => $schema->string()->enum(['item', 'exercise'])->description('Art der Verknüpfung für set_link.'),
             'exercise_id' => $schema->string()->description('ID aus list_learning_exercises bei target=exercise.'),
+            'learning_role' => $schema->string()->enum(CurriculumStore::LEARNING_ROLES)->description('Didaktische Rolle der Lerneinheit in diesem Lernziel.'),
+            'learning_position' => $schema->integer()->description('Reihenfolge der Lerneinheit innerhalb ihrer Rolle.'),
             'linked' => $schema->boolean()->description('true legt die Verknüpfung an, false löst sie.'),
         ];
     }

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
+import SiteNavigation from '@/components/SiteNavigation.vue';
 </script>
 
 <template>
     <Head title="BPIT Lernplattform" />
-    <main class="mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-6 px-6 py-16">
+    <header class="mx-auto max-w-5xl px-6 pt-5"><SiteNavigation /></header>
+    <main class="mx-auto flex min-h-[85vh] max-w-3xl flex-col justify-center gap-6 px-6 py-16">
         <h1 class="text-5xl font-semibold tracking-tight">Bachelor Professional in IT</h1>
         <p class="max-w-xl text-lg text-muted-foreground">
             Bereite dich mit Fallaufgaben auf die IHK-Prüfung vor und setze deinen Lernpfad jederzeit fort.

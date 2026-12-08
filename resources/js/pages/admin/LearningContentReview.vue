@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import LearningBlocks from '@/components/LearningBlocks.vue';
 import type { LearningExercise } from '@/components/ExerciseDraft.vue';
 
 const props = defineProps<{
@@ -37,9 +38,11 @@ function setPublication(published: boolean) {
         <header class="space-y-3">
             <p class="text-sm text-muted-foreground">{{ area }} · {{ published ? 'Veröffentlicht' : 'Entwurf' }}</p>
             <h1 class="text-3xl font-semibold tracking-tight">{{ exercise.title }}</h1>
+            <Link :href="'/admin/learning-content/' + id + '/edit'" class="text-sm underline">Inhalt bearbeiten</Link>
         </header>
 
         <article class="space-y-6 rounded-xl border bg-card p-5 sm:p-8">
+            <LearningBlocks v-if="exercise.blocks?.length" :blocks="exercise.blocks" :exercise="exercise" :answer="''" />
             <section v-if="exercise.goal" class="space-y-2">
                 <h2 class="font-semibold">Lernziel</h2>
                 <p>{{ exercise.goal }}</p>

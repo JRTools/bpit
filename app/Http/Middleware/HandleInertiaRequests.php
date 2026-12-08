@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\SitePage;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -42,6 +43,11 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
             ],
             'canManageLearningContent' => $request->user()?->can('manage-learning-content') ?? false,
+            'siteMenu' => fn () => SitePage::query()->visibleTo($request->user())->whereNotNull('menu_label')
+                ->orderBy('menu_position')->orderBy('id')->get()->map(fn (SitePage $page) => [
+                    'title' => $page->getAttribute('menu_label'),
+                    'href' => $page->url(),
+                ])->all(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

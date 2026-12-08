@@ -11,6 +11,8 @@ use Illuminate\Validation\ValidationException;
 /** Shared authorization and persistence for the browser and MCP workflows. */
 class CurriculumStore
 {
+    public const LEARNING_ROLES = ['explain', 'practice', 'assess'];
+
     /** @return list<array<string, mixed>> */
     public function list(User $user): array
     {
@@ -36,8 +38,9 @@ class CurriculumStore
             ->join('learning_exercises', 'learning_exercises.id', '=', 'curriculum_objective_exercise.exercise_id')
             ->whereIn('objective_id', $objectives->pluck('id'))
             ->when(! ($editable && $user->is_admin), fn ($query) => $query->where('learning_exercises.published', true))
-            ->orderBy('learning_exercises.position')->orderBy('learning_exercises.id')
-            ->get(['objective_id', 'learning_exercises.id', 'track', 'published', 'content'])
+            ->orderByRaw("case learning_role when 'explain' then 0 when 'practice' then 1 else 2 end")
+            ->orderBy('learning_position')->orderBy('learning_exercises.position')->orderBy('learning_exercises.id')
+            ->get(['objective_id', 'learning_exercises.id', 'track', 'published', 'content', 'learning_role', 'learning_position'])
             ->groupBy('objective_id');
 
         $objectivesById = $objectives->mapWithKeys(function (object $objective) use ($exerciseLinks): array {
@@ -232,6 +235,8 @@ class CurriculumStore
             'item_id' => ['required_if:target,item', 'prohibited_unless:target,item', 'integer', 'min:1'],
             'exercise_id' => ['required_if:target,exercise', 'prohibited_unless:target,exercise', 'string', 'max:80'],
             'linked' => ['required', 'boolean'],
+            'learning_role' => ['sometimes', 'required', Rule::in(self::LEARNING_ROLES)],
+            'learning_position' => ['sometimes', 'integer', 'between:0,65535'],
         ]);
         $objective = (int) $data['objective_id'];
         $this->objective($id, $objective);
@@ -245,9 +250,15 @@ class CurriculumStore
 
         $exercise = DB::table('learning_exercises')->where('id', $data['exercise_id'])->first(['id', 'published']);
         abort_unless($exercise && (! $data['linked'] || $exercise->published || $user->is_admin), 404);
-        $this->link('curriculum_objective_exercise', [
-            'objective_id' => $objective, 'exercise_id' => $exercise->id,
-        ], (bool) $data['linked']);
+        $keys = ['objective_id' => $objective, 'exercise_id' => $exercise->id];
+        $placement = array_intersect_key($data, array_flip(['learning_role', 'learning_position']));
+        if ($data['linked'] && $placement !== []) {
+            DB::table('curriculum_objective_exercise')->upsert(
+                [[...$keys, ...$placement]], array_keys($keys), array_keys($placement),
+            );
+        } else {
+            $this->link('curriculum_objective_exercise', $keys, (bool) $data['linked']);
+        }
     }
 
     /** @return array<string, mixed> */
@@ -293,7 +304,10 @@ class CurriculumStore
     {
         $content = json_decode($exercise->content, true, flags: JSON_THROW_ON_ERROR);
 
-        return ['id' => $exercise->id, 'track' => $exercise->track, 'title' => $content['title'], 'published' => (bool) $exercise->published];
+        return ['id' => $exercise->id, 'track' => $exercise->track, 'title' => $content['title'], 'published' => (bool) $exercise->published,
+            'learning_role' => $exercise->learning_role ?? 'practice',
+            'learning_position' => $exercise->learning_position ?? 0,
+        ];
     }
 
     private function item(int $plan, int $item): void

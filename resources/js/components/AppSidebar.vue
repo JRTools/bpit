@@ -18,15 +18,21 @@ import {
 import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
 
-const page = usePage<{ canManageLearningContent: boolean }>();
+const page = usePage<{ canManageLearningContent: boolean; siteMenu: { title: string; href: string }[] }>();
 const mainNavItems = computed<NavItem[]>(() => [
     {
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
     },
+    { title: 'Lernen', href: '/learn', icon: BookOpen },
     { title: 'Lehrpläne', href: '/curricula', icon: BookOpen },
+    ...(page.props.siteMenu ?? []),
     ...(page.props.canManageLearningContent ? [{
+        title: 'Webseiten',
+        href: '/admin/site-pages',
+        icon: ClipboardCheck,
+    }, {
         title: 'Inhalte prüfen',
         href: '/admin/learning-content',
         icon: ClipboardCheck,

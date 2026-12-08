@@ -20,7 +20,10 @@ defineOptions({
     <Head title="Inhalte prüfen" />
     <main class="mx-auto w-full max-w-5xl space-y-6 p-6 sm:p-10">
         <header class="space-y-2">
-            <h1 class="text-3xl font-semibold tracking-tight">Inhalte prüfen</h1>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h1 class="text-3xl font-semibold tracking-tight">Lerninhalte</h1>
+                <Link href="/admin/learning-content/create" class="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Einheit erstellen</Link>
+            </div>
             <p class="text-muted-foreground">Öffne eine Lerneinheit zur Vorschau und Freigabe. Entwürfe stehen zuerst.</p>
         </header>
 
