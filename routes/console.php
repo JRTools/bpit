@@ -156,3 +156,29 @@ Artisan::command('bpit:import-exercises {file : JSON-Datei nach dem bisherigen L
 
     return 0;
 })->purpose('Übernimmt Lerneinheiten aus einer lokalen JSON-Datei in die Datenbank');
+
+Artisan::command('bpit:user:temporary-password {email}', function (string $email, UserAdministration $accounts): int {
+    $user = User::where('email', $email)->first();
+    if (! $user) {
+        $this->error('Konto nicht gefunden.');
+
+        return 1;
+    }
+
+    $password = $this->secret('Temporäres Passwort');
+    $confirmation = $this->secret('Temporäres Passwort wiederholen');
+
+    try {
+        $accounts->setTemporaryPassword($user, [
+            'password' => $password, 'password_confirmation' => $confirmation,
+        ]);
+    } catch (ValidationException $exception) {
+        $this->error($exception->getMessage());
+
+        return 1;
+    }
+
+    $this->info('Temporäres Passwort gesetzt. Beim nächsten Login ist ein Passwortwechsel erforderlich.');
+
+    return 0;
+})->purpose('Setzt ein temporäres Passwort und verlangt seinen Wechsel beim nächsten Login');

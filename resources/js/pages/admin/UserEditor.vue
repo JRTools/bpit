@@ -12,10 +12,18 @@ const form = useForm({
     verified: props.account?.verified ?? false,
 });
 const passwordLink = useForm<Record<string, never>>({});
+const temporaryPassword = useForm({ password: '', password_confirmation: '' });
 
 function save() {
     if (props.account) form.patch('/admin/users/' + props.account.id);
     else form.post('/admin/users');
+}
+
+function setTemporaryPassword() {
+    if (props.account) temporaryPassword.put('/admin/users/' + props.account.id + '/temporary-password', {
+        preserveScroll: true,
+        onSuccess: () => temporaryPassword.reset(),
+    });
 }
 
 function sendLink() {
@@ -58,5 +66,23 @@ function sendLink() {
             <p v-if="passwordLink.recentlySuccessful" role="status" class="text-sm">Passwortlink angefordert.</p>
         </section>
         <p v-else class="text-sm text-muted-foreground">Nach dem Speichern kannst du einen Link zur Passwortvergabe senden.</p>
+        <details v-if="account" class="rounded-xl border bg-card p-5">
+            <summary class="cursor-pointer font-semibold">Temporäres Passwort setzen</summary>
+            <form class="mt-4 space-y-3" @submit.prevent="setTemporaryPassword">
+                <p class="text-sm text-muted-foreground">
+                    Das bisherige Passwort wird ersetzt. Beim nächsten Login muss die Person ein neues Passwort wählen.
+                </p>
+                <p v-if="account.must_change_password" class="text-sm font-medium">Ein Passwortwechsel steht aus.</p>
+                <label class="block space-y-1">Temporäres Passwort
+                    <input v-model="temporaryPassword.password" type="password" autocomplete="new-password" required class="block w-full rounded-md border bg-background p-2" />
+                </label>
+                <label class="block space-y-1">Temporäres Passwort wiederholen
+                    <input v-model="temporaryPassword.password_confirmation" type="password" autocomplete="new-password" required class="block w-full rounded-md border bg-background p-2" />
+                </label>
+                <p v-for="error in temporaryPassword.errors" :key="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
+                <p v-if="temporaryPassword.recentlySuccessful" role="status" class="text-sm">Temporäres Passwort gesetzt.</p>
+                <button type="submit" :disabled="temporaryPassword.processing" class="rounded-md border px-3 py-2 disabled:opacity-40">Temporäres Passwort setzen</button>
+            </form>
+        </details>
     </main>
 </template>

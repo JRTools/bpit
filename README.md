@@ -171,3 +171,11 @@ php artisan bpit:user:password-link person@example.org
 ```
 
 Der Erstellungsbefehl fragt das Passwort verdeckt ab. `bpit:admin` nutzt ebenfalls die gemeinsame Rollenprüfung.
+
+Ein temporäres Passwort kann beim jeweiligen Konto in der **Nutzerverwaltung** oder per SSH gesetzt werden:
+
+```sh
+php artisan bpit:user:temporary-password person@example.org
+```
+
+Der Befehl fragt das Passwort verdeckt ab. BPIT verlangt nach der Anmeldung den Wechsel auf ein anderes Passwort, bevor das Konto Inhalte oder MCP-Tools verwenden kann.

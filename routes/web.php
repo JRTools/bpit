@@ -6,12 +6,18 @@ use App\Http\Controllers\Admin\SiteEditorController;
 use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\SitePageController;
 use App\Http\Controllers\LearningPathController;
+use App\Http\Controllers\RequiredPasswordChangeController;
 use App\Http\Controllers\LearningController;
 use App\Http\Controllers\CurriculumController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [SitePageController::class, 'home'])->name('home');
 Route::get('/info/{slug}', [SitePageController::class, 'show'])->name('site.show');
+
+Route::middleware('auth')->prefix('change-required-password')->name('password.change-required.')->group(function () {
+    Route::get('/', [RequiredPasswordChangeController::class, 'show'])->name('show');
+    Route::put('/', [RequiredPasswordChangeController::class, 'update'])->middleware('throttle:6,1')->name('update');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('learn', LearningPathController::class)->name('learn');
@@ -65,6 +71,7 @@ Route::middleware(['auth', 'verified', 'can:manage-learning-content'])
         Route::post('/', [UsersController::class, 'store'])->name('store');
         Route::get('/{user}/edit', [UsersController::class, 'edit'])->whereNumber('user')->name('edit');
         Route::patch('/{user}', [UsersController::class, 'update'])->whereNumber('user')->name('update');
+        Route::put('/{user}/temporary-password', [UsersController::class, 'setTemporaryPassword'])->whereNumber('user');
         Route::post('/{user}/password-link', [UsersController::class, 'sendPasswordLink'])->whereNumber('user');
     });
 
