@@ -31,7 +31,11 @@ class ExerciseEditorTest extends TestCase
             'exam_section' => 13,
             'position' => 1,
             'content' => ['title' => 'Fallentscheidung', 'prompt' => 'Begründe deine Wahl.',
-                'blocks' => [['type' => 'comparison', 'title' => 'Optionen', 'text' => "Option|Kosten\nA|10"]]],
+                'prompt_html' => '<p onclick="void(0)"><strong>Begründe</strong> deine Wahl.</p>',
+                'blocks' => [
+                    ['type' => 'comparison', 'title' => 'Optionen', 'text' => "Option|Kosten\nA|10"],
+                    ['type' => 'explanation', 'title' => 'Erläuterung', 'text' => 'Kriterien', 'html' => '<ul><li>Kriterien</li></ul>'],
+                ]],
             'links' => [
                 ['id' => $first, 'learning_role' => 'practice', 'learning_position' => 2],
                 ['id' => $second, 'learning_role' => 'assess', 'learning_position' => 1],
@@ -53,7 +57,9 @@ class ExerciseEditorTest extends TestCase
         $exercise->save();
 
         $this->get($address($first))->assertInertia(fn ($page) => $page
+            ->where('exercise.prompt_html', '<p><strong>Begründe</strong> deine Wahl.</p>')
             ->where('exercise.blocks.0.type', 'comparison')
+            ->where('exercise.blocks.1.html', '<ul><li>Kriterien</li></ul>')
             ->where('goal.exercises.0.learning_role', 'practice'));
         $this->put("/learn/answers/{$plan}/{$exercise->id}?goal={$first}", ['answer' => 'Meine Wahl'])
             ->assertRedirect();

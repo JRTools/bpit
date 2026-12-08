@@ -16,9 +16,10 @@ class ExerciseInput
             'track' => ['present', 'nullable', Rule::in(array_keys(config('learning.tracks')))],
             'exam_section' => ['sometimes', 'nullable', 'integer', Rule::in(array_keys(ExamStructure::areas()))],
             'position' => ['required', 'integer', 'between:0,65535'],
-            'content' => ['required', 'array:title,prompt,goal,reference,reference_url,case,explanation,example,hint,criteria,solution,blocks'],
+            'content' => ['required', 'array:title,prompt,prompt_html,goal,reference,reference_url,case,explanation,example,hint,criteria,solution,blocks'],
             'content.title' => ['required', 'string', 'max:255'],
             'content.prompt' => ['required', 'string', 'max:12000'],
+            'content.prompt_html' => ['sometimes', 'nullable', 'string', 'max:48000'],
             'content.goal' => ['sometimes', 'required', 'string', 'max:1000'],
             'content.reference' => ['sometimes', 'required', 'string', 'max:1000'],
             'content.reference_url' => ['sometimes', 'required', 'url:https', 'max:1000'],
@@ -30,10 +31,11 @@ class ExerciseInput
             'content.criteria' => ['sometimes', 'array', 'list', 'max:20'],
             'content.criteria.*' => ['required', 'string', 'max:4000'],
             'content.blocks' => ['sometimes', 'array', 'list', 'max:24'],
-            'content.blocks.*' => ['required', 'array:type,title,text'],
+            'content.blocks.*' => ['required', 'array:type,title,text,html'],
             'content.blocks.*.type' => ['required', Rule::in(['case', 'explanation', 'comparison', 'timeline', 'task', 'rubric'])],
             'content.blocks.*.title' => ['required', 'string', 'max:120'],
             'content.blocks.*.text' => ['present', 'nullable', 'string', 'max:8000'],
+            'content.blocks.*.html' => ['sometimes', 'nullable', 'string', 'max:32000'],
             'content.solution' => ['sometimes', 'required', 'string', 'max:12000'],
         ];
     }
@@ -60,6 +62,18 @@ class ExerciseInput
         foreach (['task', 'rubric'] as $type) {
             if (count(array_keys($types, $type, true)) > 1) {
                 throw ValidationException::withMessages(['content.blocks' => 'Antwortaufgabe und Bewertungsraster sind jeweils einmal pro Einheit verfügbar.']);
+            }
+        }
+
+        if (isset($exercise['content']['prompt_html'])) {
+            $exercise['content']['prompt_html'] = RichText::clean($exercise['content']['prompt_html']);
+        }
+
+        foreach ($exercise['content']['blocks'] ?? [] as $index => $block) {
+            if (isset($block['html'])) {
+                $exercise['content']['blocks'][$index]['html'] = $block['type'] === 'comparison'
+                    ? null
+                    : RichText::clean($block['html']);
             }
         }
 

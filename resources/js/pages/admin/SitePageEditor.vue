@@ -1,17 +1,25 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import RichTextEditor from '@/components/RichTextEditor.vue';
+import { textToEditorHtml } from '@/lib/richText';
 
-type Page = { id: number; title: string; slug: string; kind: 'page' | 'collection'; visibility: number; body: string | null; menu_label: string | null; menu_position: number; published: boolean };
+type Page = { id: number; title: string; slug: string; kind: 'page' | 'collection'; visibility: number; body: string | null; body_html: string | null; menu_label: string | null; menu_position: number; published: boolean };
 const props = defineProps<{ page: Page | null; visibilities: Record<number, string>; entries: { id: number; title: string; visibility: number }[]; selected: number[] }>();
 defineOptions({ layout: { breadcrumbs: [{ title: 'Webseiten', href: '/admin/site-pages' }] } });
 
 const form = useForm({
     title: props.page?.title ?? '', slug: props.page?.slug ?? '', kind: props.page?.kind ?? 'page',
-    visibility: props.page?.visibility ?? 0, body: props.page?.body ?? '',
+    visibility: props.page?.visibility ?? 0, body: props.page?.body ?? '', body_html: props.page?.body_html ?? null,
     menu_label: props.page?.menu_label ?? '', menu_position: props.page?.menu_position ?? 0,
     published: props.page?.published ?? false, entries: [...props.selected],
 });
+const bodyHtml = ref(form.body_html ?? textToEditorHtml(form.body));
+const bodyLabel = computed(() => form.kind === 'collection' ? 'Einleitung' : 'Seiteninhalt');
+function updateBody(text: string) {
+    form.body = text;
+    form.body_html = text ? bodyHtml.value : null;
+}
 const pick = ref<number | null>(null);
 const available = computed(() => props.entries.filter(entry => !form.entries.includes(entry.id)));
 const labels = new Map(props.entries.map(entry => [entry.id, entry]));
@@ -64,9 +72,10 @@ function save() {
                         <option v-for="(label, level) in visibilities" :key="level" :value="Number(level)">{{ label }}</option>
                     </select>
                 </label>
-                <label class="space-y-1 sm:col-span-2">{{ form.kind === 'collection' ? 'Einleitung' : 'Seiteninhalt' }}
-                    <textarea v-model="form.body" rows="9" maxlength="25000" class="block w-full rounded-md border bg-background p-2" />
-                </label>
+                <div class="space-y-1 sm:col-span-2">
+                    <p>{{ bodyLabel }}</p>
+                    <RichTextEditor v-model="bodyHtml" :label="bodyLabel" @text="updateBody" />
+                </div>
             </section>
             <section v-if="form.kind === 'collection'" class="space-y-3 rounded-xl border bg-card p-5">
                 <h2 class="text-lg font-semibold">Eingebundene Inhalte</h2>

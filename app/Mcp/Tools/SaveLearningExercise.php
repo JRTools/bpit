@@ -27,6 +27,7 @@ class SaveLearningExercise extends Tool
             'content' => $schema->object([
                 'title' => $schema->string()->required(),
                 'prompt' => $schema->string()->required(),
+                'prompt_html' => $schema->string(),
                 'goal' => $schema->string(),
                 'reference' => $schema->string(),
                 'reference_url' => $schema->string(),
@@ -39,6 +40,7 @@ class SaveLearningExercise extends Tool
                     'type' => $schema->string()->enum(['case', 'explanation', 'comparison', 'timeline', 'task', 'rubric'])->required(),
                     'title' => $schema->string()->required(),
                     'text' => $schema->string()->nullable()->required(),
+                    'html' => $schema->string()->nullable(),
                 ])),
                 'solution' => $schema->string(),
             ])->required(),

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
+import RichTextContent from '@/components/RichTextContent.vue';
 import LearningBlocks from '@/components/LearningBlocks.vue';
 import TimeBudget from '@/components/TimeBudget.vue';
 
@@ -8,6 +9,7 @@ export type LearningBlock = {
     type: 'case' | 'explanation' | 'comparison' | 'timeline' | 'task' | 'rubric';
     title: string;
     text: string | null;
+    html?: string | null;
 };
 
 export type LearningExercise = {
@@ -15,6 +17,7 @@ export type LearningExercise = {
     exam_section: number | null;
     title: string;
     prompt: string;
+    prompt_html?: string;
     goal?: string;
     reference?: string;
     reference_url?: string;
@@ -84,7 +87,7 @@ const checkedCriteria = ref<number[]>([]);
 
         <TimeBudget v-if="guided && step === 2" />
 
-        <p v-if="!guided || step === 3">{{ exercise.prompt }}</p>
+        <RichTextContent v-if="!guided || step === 3" :html="exercise.prompt_html" :text="exercise.prompt" />
         <p v-if="guided && step === 3 && firstDecision" class="text-sm text-muted-foreground">
             Deine erste Einschätzung: {{ firstDecision }}
         </p>

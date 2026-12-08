@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $kind
  * @property int $visibility
  * @property string|null $body
+ * @property string|null $body_html
  * @property bool $published
  */
 class SitePage extends Model

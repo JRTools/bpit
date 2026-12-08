@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Accounts\UserAdministration;
 use App\Http\Controllers\Controller;
+use App\Learning\RichText;
 use App\Models\SitePage;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -85,12 +86,19 @@ class SiteEditorController extends Controller
             'kind' => ['required', Rule::in(['page', 'collection'])],
             'visibility' => ['required', 'integer', Rule::in(array_keys(SitePage::VISIBILITIES))],
             'body' => ['nullable', 'string', 'max:25000'],
+            'body_html' => ['sometimes', 'nullable', 'string', 'max:100000'],
             'published' => ['required', 'boolean'],
             'menu_label' => ['nullable', 'string', 'max:120'],
             'menu_position' => ['required', 'integer', 'between:0,65535'],
             'entries' => ['present', 'array', 'list', 'max:100'],
             'entries.*' => ['required', 'integer', 'min:1', 'distinct'],
         ]);
+
+        if (array_key_exists('body_html', $data)) {
+            $data['body_html'] = RichText::clean($data['body_html']);
+        } elseif (array_key_exists('body', $data) && $data['body'] !== $page->body) {
+            $data['body_html'] = null;
+        }
 
         DB::transaction(function () use ($data, $page): void {
             $entries = $data['entries'];
