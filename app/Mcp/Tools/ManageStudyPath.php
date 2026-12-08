@@ -9,16 +9,20 @@ use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
+use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tool;
 
+#[Name('manage_study_path')]
+#[Description('Listet, liest und speichert eigenständige Lernpfade. Beim Speichern wird der gesamte Pfad inklusive Reihenfolge ersetzt. Vorhandene Schritt-UUIDs beibehalten. set_publication ändert nur die Freigabe.')]
 class ManageStudyPath extends Tool
 {
-    protected string $description = 'Listet, liest und speichert eigenständige Lernpfade. Beim Speichern wird der gesamte Pfad inklusive Reihenfolge ersetzt. Vorhandene Schritt-UUIDs beibehalten. Neue Pfade zunächst als Entwurf speichern.';
+    private const ACTIONS = ['list', 'read', 'save', 'set_publication'];
 
     public function schema(JsonSchema $schema): array
     {
         return [
-            'action' => $schema->string()->enum(['list', 'read', 'save'])->required(),
+            'action' => $schema->string()->enum(self::ACTIONS)->required(),
             'id' => $schema->integer(),
             'title' => $schema->string(),
             'description' => $schema->string()->nullable(),
@@ -40,8 +44,8 @@ class ManageStudyPath extends Tool
     public function handle(Request $request, StudyPathEditor $editor): ResponseFactory
     {
         $data = $request->validate([
-            'action' => ['required', Rule::in(['list', 'read', 'save'])],
-            'id' => ['required_if:action,read', 'sometimes', 'integer', 'min:1'],
+            'action' => ['required', Rule::in(self::ACTIONS)],
+            'id' => ['required_if:action,read,set_publication', 'integer', 'min:1'],
         ]);
 
         if ($data['action'] === 'list') {
@@ -51,12 +55,18 @@ class ManageStudyPath extends Tool
 
         $path = isset($data['id']) ? StudyPath::query()->find($data['id']) : new StudyPath;
 
-        if (! $path || ($data['action'] === 'read' && ! $path->exists)) {
-            return Response::error('Lernpfad nicht gefunden.');
+        if (! $path) {
+            return Response::make(Response::error('Lernpfad nicht gefunden.'));
         }
 
         if ($data['action'] === 'read') {
             return Response::structured($path->toArray());
+        }
+
+        if ($data['action'] === 'set_publication') {
+            $publication = $request->validate(['published' => ['required', 'boolean']]);
+
+            return Response::structured($editor->setPublication($path, (bool) $publication['published'])->toArray());
         }
 
         return Response::structured($editor->save($path, $request->all())->toArray());

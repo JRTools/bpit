@@ -11,6 +11,19 @@ use Illuminate\Validation\ValidationException;
 
 final class StudyPathEditor
 {
+    public function setPublication(StudyPath $path, bool $published): StudyPath
+    {
+        return DB::transaction(function () use ($path, $published): StudyPath {
+            $current = StudyPath::query()->lockForUpdate()->findOrFail($path->id);
+            if ($published) {
+                return $this->save($current, [...$current->toArray(), 'published' => true]);
+            }
+            $current->forceFill(['published' => false])->save();
+
+            return $current;
+        });
+    }
+
     public function save(StudyPath $path, array $input): StudyPath
     {
         $requiresSteps = Rule::requiredIf((bool) ($input['published'] ?? false));

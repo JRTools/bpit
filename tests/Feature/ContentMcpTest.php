@@ -205,4 +205,50 @@ class ContentMcpTest extends TestCase
         $this->actingAs($learner, 'web')->get(route('dashboard'))
             ->assertInertia(fn ($page) => $page->where('exercises.test-unit.title', 'Test'));
     }
+
+    public function test_admin_can_manage_study_paths_and_site_content_over_mcp(): void
+    {
+        $endpoint = '/mcp/learning-content';
+        Passport::actingAs(User::factory()->create(['is_admin' => true]), ['mcp:use']);
+        $headers = ['Accept' => 'application/json, text/event-stream', 'Authorization' => 'Bearer test-token'];
+        $tools = $this->postJson($endpoint, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], $headers)
+            ->assertOk()->json('result.tools');
+        $this->assertContains('manage_study_path', array_column($tools, 'name'));
+        $this->assertContains('manage_site_page', array_column($tools, 'name'));
+
+        $call = fn (string $name, array $arguments) => $this->postJson($endpoint, [
+            'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call',
+            'params' => ['name' => $name, 'arguments' => $arguments],
+        ], $headers)->assertOk();
+
+        $path = $call('manage_study_path', [
+            'action' => 'save', 'title' => 'Transferpfad', 'track' => null, 'published' => false,
+            'sections' => [['title' => 'Transfer', 'steps' => [[
+                'key' => '123e4567-e89b-42d3-a456-426614174000', 'title' => 'Übertragen',
+                'transfer' => '<p>Begründe die Entscheidung.</p>',
+            ]]]],
+        ])->assertJsonPath('result.structuredContent.published', false)->json('result.structuredContent.id');
+
+        $call('manage_study_path', ['action' => 'set_publication', 'id' => $path, 'published' => true])
+            ->assertJsonPath('result.structuredContent.published', true);
+        $call('manage_study_path', ['action' => 'read', 'id' => $path])
+            ->assertJsonPath('result.structuredContent.sections.0.steps.0.transfer', '<p>Begründe die Entscheidung.</p>');
+        $call('manage_study_path', ['action' => 'read', 'id' => 999])
+            ->assertJsonPath('result.isError', true);
+
+        $defaults = ['action' => 'save', 'kind' => 'page', 'visibility' => 2, 'menu_position' => 10, 'entries' => [], 'published' => false];
+        $page = $call('manage_site_page', [...$defaults, 'title' => 'Trainermaterial', 'slug' => 'trainermaterial',
+            'body_html' => '<p onclick="void(0)">Material</p>',
+        ])->assertJsonPath('result.structuredContent.body_html', '<p>Material</p>')->json('result.structuredContent.id');
+
+        $collection = $call('manage_site_page', [...$defaults, 'title' => 'Übersicht', 'slug' => 'startseite',
+            'kind' => 'collection', 'visibility' => 0, 'entries' => [$page], 'menu_label' => 'Übersicht',
+        ])->assertJsonPath('result.structuredContent.entries.0', $page)->json('result.structuredContent.id');
+        $call('manage_site_page', ['action' => 'set_publication', 'id' => $collection, 'published' => true])
+            ->assertJsonPath('result.structuredContent.published', true)
+            ->assertJsonPath('result.structuredContent.menu_label', 'Übersicht')
+            ->assertJsonPath('result.structuredContent.entries.0', $page);
+        $call('manage_site_page', ['action' => 'read', 'id' => $page])
+            ->assertJsonPath('result.structuredContent.visibility', 2);
+    }
 }
