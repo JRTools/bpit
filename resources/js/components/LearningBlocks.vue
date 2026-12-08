@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import RichTextContent from '@/components/RichTextContent.vue';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import LearningDiagram from '@/components/LearningDiagram.vue';
 import TimeBudget from '@/components/TimeBudget.vue';
 import type { LearningBlock, LearningExercise } from '@/components/ExerciseDraft.vue';
@@ -8,6 +8,12 @@ import type { LearningBlock, LearningExercise } from '@/components/ExerciseDraft
 const props = defineProps<{ blocks: LearningBlock[]; exercise: LearningExercise; answer: string }>();
 const current = ref(0);
 const checked = ref<number[]>([]);
+const heading = ref<HTMLHeadingElement | null>(null);
+async function goTo(index: number) {
+    current.value = index;
+    await nextTick();
+    heading.value?.focus();
+}
 watch(() => props.blocks.length, length => {
     current.value = Math.max(0, Math.min(current.value, length - 1));
 });
@@ -18,16 +24,26 @@ const table = computed(() => block.value?.text?.split(/\r?\n/)
 </script>
 
 <template>
-    <section v-if="block" class="space-y-4 rounded-lg border p-4">
-        <nav aria-label="Lernschritte" class="flex flex-wrap gap-2">
-            <button v-for="(entry, index) in blocks" :key="index" type="button"
-                    :aria-current="current === index ? 'step' : undefined"
-                    class="rounded-md border px-3 py-2 text-sm"
-                    :class="current === index ? 'bg-primary text-primary-foreground' : 'bg-background'"
-                    @click="current = index">{{ entry.title }}</button>
-        </nav>
+    <section v-if="block" class="space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
+            <p class="text-sm font-medium text-muted-foreground" aria-live="polite">
+                Abschnitt {{ current + 1 }} von {{ blocks.length }}
+            </p>
+            <details class="max-w-full text-sm">
+                <summary class="cursor-pointer font-medium">Abschnittsübersicht</summary>
+                <ol class="mt-2 list-decimal space-y-1 pl-6">
+                    <li v-for="(entry, index) in blocks" :key="index">
+                        <button type="button" class="rounded px-2 py-1 text-left hover:bg-muted"
+                                :aria-current="current === index ? 'step' : undefined"
+                                :class="{ 'bg-muted font-semibold': current === index }"
+                                @click="($event.currentTarget as HTMLElement).closest('details')?.removeAttribute('open'); goTo(index)">{{ entry.title }}</button>
+                    </li>
+                </ol>
+            </details>
+        </div>
 
-        <h4 class="text-lg font-semibold">{{ block.title }}</h4>
+        <component :is="$slots.finish ? 'h2' : 'h4'" ref="heading" tabindex="-1"
+                   class="scroll-mt-24 text-xl font-semibold">{{ block.title }}</component>
         <div v-if="block.type === 'comparison' && table.length" class="overflow-auto rounded-md border">
             <table class="w-full text-left text-sm">
                 <thead class="bg-muted"><tr><th v-for="(cell, index) in table[0]" :key="index" scope="col" class="p-3">{{ cell }}</th></tr></thead>
@@ -68,9 +84,10 @@ const table = computed(() => block.value?.text?.split(/\r?\n/)
                 <RichTextContent class="mt-2 whitespace-pre-wrap" :html="exercise.formatted?.solution" :text="exercise.solution" />
             </details>
         </template>
-        <div class="flex justify-between gap-3">
-            <button v-if="current > 0" type="button" class="rounded-md border px-3 py-2" @click="current--">Zurück</button>
-            <button v-if="current + 1 < blocks.length" type="button" class="ml-auto rounded-md bg-primary px-3 py-2 text-primary-foreground" @click="current++">Weiter</button>
+        <slot v-if="current === blocks.length - 1" name="finish" />
+        <div v-if="blocks.length > 1" class="flex flex-wrap justify-between gap-3">
+            <button v-if="current > 0" type="button" class="rounded-md border px-3 py-2" @click="goTo(current - 1)">Voriger Abschnitt</button>
+            <button v-if="current + 1 < blocks.length" type="button" class="ml-auto rounded-md bg-primary px-3 py-2 text-primary-foreground" @click="goTo(current + 1)">Nächster Abschnitt</button>
         </div>
     </section>
 </template>
