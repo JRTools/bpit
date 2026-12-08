@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Accounts\UserAdministration;
 use App\Http\Controllers\Controller;
 use App\Models\SitePage;
 use App\Models\User;
@@ -42,7 +43,7 @@ class SiteEditorController extends Controller
         return $this->save($request, $page);
     }
 
-    public function trainer(Request $request): JsonResponse|RedirectResponse
+    public function trainer(Request $request, UserAdministration $accounts): JsonResponse|RedirectResponse
     {
         $data = $request->validate([
             'email' => ['required', 'email', 'max:255'],
@@ -57,7 +58,9 @@ class SiteEditorController extends Controller
             throw \Illuminate\Validation\ValidationException::withMessages(['email' => 'Konto nicht gefunden.']);
         }
 
-        $user->forceFill(['is_trainer' => $request->boolean('enabled')])->save();
+        if (! $user->is_admin) {
+            $accounts->update($user, ['role' => $request->boolean('enabled') ? 'trainer' : 'member']);
+        }
 
         return to_route('admin.site-pages.index');
     }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
-import { BookOpen, ClipboardCheck, FolderGit2, LayoutGrid } from '@lucide/vue';
+import { BookOpen, ClipboardCheck, FolderGit2, LayoutGrid, Users } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -29,6 +29,10 @@ const mainNavItems = computed<NavItem[]>(() => [
     { title: 'Lehrpläne', href: '/curricula', icon: BookOpen },
     ...(page.props.siteMenu ?? []),
     ...(page.props.canManageLearningContent ? [{
+        title: 'Nutzerverwaltung',
+        href: '/admin/users',
+        icon: Users,
+    }, {
         title: 'Webseiten',
         href: '/admin/site-pages',
         icon: ClipboardCheck,
