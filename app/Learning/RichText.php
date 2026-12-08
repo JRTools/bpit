@@ -15,11 +15,13 @@ final class RichText
 
         $config = (new HtmlSanitizerConfig)
             ->allowElement('a', ['href', 'title'])
+            ->allowElement('th', ['colspan', 'rowspan', 'scope'])
+            ->allowElement('td', ['colspan', 'rowspan'])
             ->allowLinkSchemes(['http', 'https', 'mailto'])
             ->allowRelativeLinks()
             ->withMaxInputLength(120000);
 
-        foreach (['p', 'br', 'h2', 'h3', 'h4', 'strong', 'em', 'ul', 'ol', 'li', 'blockquote'] as $element) {
+        foreach (['p', 'br', 'h2', 'h3', 'h4', 'strong', 'em', 'ul', 'ol', 'li', 'blockquote', 'pre', 'code', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr'] as $element) {
             $config = $config->allowElement($element);
         }
 

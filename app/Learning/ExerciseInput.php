@@ -16,7 +16,7 @@ class ExerciseInput
             'track' => ['present', 'nullable', Rule::in(array_keys(config('learning.tracks')))],
             'exam_section' => ['sometimes', 'nullable', 'integer', Rule::in(array_keys(ExamStructure::areas()))],
             'position' => ['required', 'integer', 'between:0,65535'],
-            'content' => ['required', 'array:title,prompt,prompt_html,goal,reference,reference_url,case,explanation,example,hint,criteria,solution,blocks'],
+            'content' => ['required', 'array:title,prompt,prompt_html,goal,reference,reference_url,case,explanation,example,hint,criteria,solution,blocks,formatted'],
             'content.title' => ['required', 'string', 'max:255'],
             'content.prompt' => ['required', 'string', 'max:12000'],
             'content.prompt_html' => ['sometimes', 'nullable', 'string', 'max:48000'],
@@ -36,6 +36,15 @@ class ExerciseInput
             'content.blocks.*.title' => ['required', 'string', 'max:120'],
             'content.blocks.*.text' => ['present', 'nullable', 'string', 'max:8000'],
             'content.blocks.*.html' => ['sometimes', 'nullable', 'string', 'max:32000'],
+            'content.formatted' => ['sometimes', 'array:goal,case,explanation,example,hint,criteria,solution'],
+            'content.formatted.goal' => ['sometimes', 'nullable', 'string', 'max:4000'],
+            'content.formatted.explanation' => ['sometimes', 'nullable', 'string', 'max:120000'],
+            'content.formatted.criteria' => ['sometimes', 'array', 'list', 'max:20'],
+            'content.formatted.criteria.*' => ['nullable', 'string', 'max:16000'],
+            ...array_fill_keys(
+                ['content.formatted.case', 'content.formatted.example', 'content.formatted.hint', 'content.formatted.solution'],
+                ['sometimes', 'nullable', 'string', 'max:48000'],
+            ),
             'content.solution' => ['sometimes', 'required', 'string', 'max:12000'],
         ];
     }
@@ -67,6 +76,12 @@ class ExerciseInput
 
         if (isset($exercise['content']['prompt_html'])) {
             $exercise['content']['prompt_html'] = RichText::clean($exercise['content']['prompt_html']);
+        }
+
+        foreach ($exercise['content']['formatted'] ?? [] as $field => $value) {
+            $exercise['content']['formatted'][$field] = $field === 'criteria'
+                ? array_map(RichText::clean(...), array_slice($value, 0, count($exercise['content']['criteria'] ?? [])))
+                : RichText::clean($value);
         }
 
         foreach ($exercise['content']['blocks'] ?? [] as $index => $block) {

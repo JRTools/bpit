@@ -24,7 +24,7 @@ const form = useForm({
     track: props.exercise?.track ?? null,
     exam_section: props.exercise?.exam_section ?? null,
     position: props.exercise?.position ?? 0,
-    content: { title: '', prompt: '', ...props.exercise?.content, blocks: props.exercise?.content.blocks ?? [] },
+    content: { title: '', prompt: '', ...props.exercise?.content, blocks: props.exercise?.content.blocks ?? [], formatted: props.exercise?.content.formatted ?? {} },
     links: props.links.map(({ id, learning_role, learning_position }) => ({ id, learning_role, learning_position })),
 });
 const labels = ref<Record<number, ObjectiveHit>>(Object.fromEntries(props.links.map(row => [row.id, row])));
@@ -51,12 +51,25 @@ const blockOptions = computed(() => (Object.keys(types) as LearningBlock['type']
     .filter(canAdd)
     .map(type => ({ label: types[type], add: () => addBlock(type) })));
 const areasForTrack = computed(() => Object.entries(props.areas).filter(([, area]) => !area.track || area.track === form.track));
-const previewExercise = computed<LearningExercise>(() => ({ ...form.content, track: form.track, exam_section: form.exam_section }));
-const legacyFields = [
+const formattedFields = [
     { field: 'goal', label: 'Lernziel für die Einheit' }, { field: 'case', label: 'Fallbeschreibung' },
     { field: 'example', label: 'Beispiel' }, { field: 'hint', label: 'Hinweis' },
-    { field: 'reference', label: 'Quelle' }, { field: 'reference_url', label: 'Quellenlink (HTTPS)' },
+    { field: 'solution', label: 'Musterlösung' },
 ] as const;
+const legacyOpen = ref(false);
+let nextCriterionKey = 0;
+const criteria = ref((form.content.criteria ?? []).map((text, index) => ({
+    key: nextCriterionKey++, text, html: form.content.formatted.criteria?.[index] ?? null,
+})));
+
+const activeCriteria = computed(() => criteria.value.filter(entry => entry.text.trim()));
+const previewExercise = computed(() => ({
+    ...form.content,
+    track: form.track,
+    exam_section: form.exam_section,
+    criteria: activeCriteria.value.map(entry => entry.text.trim()),
+    formatted: { ...form.content.formatted, criteria: activeCriteria.value.map(entry => entry.html) },
+} satisfies LearningExercise));
 
 function move(index: number, offset: number) {
     const order = form.content.blocks;
@@ -86,10 +99,6 @@ function addObjective(hit: ObjectiveHit) {
     labels.value[hit.id] = hit;
     form.links.push({ id: hit.id, learning_role: 'practice', learning_position: 0 });
 }
-function replaceLines(field: 'explanation' | 'criteria', event: Event) {
-    const input = event.target as HTMLTextAreaElement;
-    form.content[field] = input.value.split(/\r?\n/);
-}
 function updatePrompt(text: string) {
     form.content.prompt = text;
     form.content.prompt_html = promptHtml.value;
@@ -99,9 +108,8 @@ function save() {
     form.revision = props.revision;
     form.transform(data => {
         const content = Object.fromEntries(Object.entries(data.content).filter(([, value]) => value !== '' && value !== null));
-        for (const field of ['criteria', 'explanation'] as const) {
-            if (data.content[field]) content[field] = data.content[field].map(line => line.trim()).filter(Boolean);
-        }
+        content.criteria = previewExercise.value.criteria;
+        content.formatted = previewExercise.value.formatted;
         return { ...data, content };
     });
     const address = '/admin/learning-content';
@@ -139,20 +147,43 @@ function save() {
                     <p>Aufgabe</p>
                     <RichTextEditor v-model="promptHtml" label="Aufgabe" :options="blockOptions" @text="updatePrompt" />
                 </div>
-                <details class="space-y-3 sm:col-span-2">
+                <details class="space-y-3 sm:col-span-2" @toggle="legacyOpen = ($event.currentTarget as HTMLDetailsElement).open">
                     <summary class="cursor-pointer">Erklärung, Hilfen und Bewertung bearbeiten</summary>
-                    <label v-for="{ field, label } in legacyFields" :key="field" class="block space-y-1">{{ label }}
-                        <textarea v-model="form.content[field]" rows="2" class="block w-full rounded-md border bg-background p-2" />
-                    </label>
-                    <label class="block space-y-1">Erklärung, ein Absatz pro Zeile
-                        <textarea :value="(form.content.explanation ?? []).join('\n')" rows="3" class="block w-full rounded-md border bg-background p-2" @input="replaceLines('explanation', $event)" />
-                    </label>
-                    <label class="block space-y-1">Bewertungskriterien, eines pro Zeile
-                        <textarea :value="(form.content.criteria ?? []).join('\n')" rows="3" class="block w-full rounded-md border bg-background p-2" @input="replaceLines('criteria', $event)" />
-                    </label>
-                    <label class="block space-y-1">Musterlösung
-                        <textarea v-model="form.content.solution" rows="3" class="block w-full rounded-md border bg-background p-2" />
-                    </label>
+                    <template v-if="legacyOpen">
+                        <div v-for="{ field, label } in formattedFields" :key="field" class="space-y-1">
+                            <p>{{ label }}</p>
+                            <RichTextEditor :model-value="form.content.formatted[field] ?? textToEditorHtml(form.content[field])"
+                                :label="label" @update:model-value="form.content.formatted[field] = $event"
+                                @text="form.content[field] = $event" />
+                        </div>
+                        <div class="space-y-1">
+                            <p>Erklärung</p>
+                            <RichTextEditor
+                                :model-value="form.content.formatted.explanation ?? (form.content.explanation ?? []).map(textToEditorHtml).join('')"
+                                label="Erklärung" @update:model-value="form.content.formatted.explanation = $event"
+                                @text="form.content.explanation = $event.split(/\r?\n/).map(line => line.trim()).filter(Boolean)" />
+                        </div>
+                        <fieldset class="space-y-3">
+                            <legend>Bewertungskriterien</legend>
+                            <div v-for="(entry, index) in criteria" :key="entry.key" class="space-y-1">
+                                <p>Kriterium {{ index + 1 }}</p>
+                                <RichTextEditor :model-value="entry.html ?? textToEditorHtml(entry.text)"
+                                    :label="'Kriterium ' + (index + 1)" @update:model-value="entry.html = $event"
+                                    @text="entry.text = $event" />
+                                <button type="button" class="underline" @click="criteria.splice(index, 1)">
+                                    Kriterium {{ index + 1 }} entfernen
+                                </button>
+                            </div>
+                            <button type="button" class="underline disabled:opacity-40" :disabled="criteria.length >= 20"
+                                @click="criteria.push({ key: nextCriterionKey++, text: '', html: null })">Kriterium hinzufügen</button>
+                        </fieldset>
+                        <label class="block space-y-1">Quelle
+                            <input v-model="form.content.reference" class="block w-full rounded-md border bg-background p-2" />
+                        </label>
+                        <label class="block space-y-1">Quellenlink (HTTPS)
+                            <input v-model="form.content.reference_url" type="url" class="block w-full rounded-md border bg-background p-2" />
+                        </label>
+                    </template>
                 </details>
             </section>
 
