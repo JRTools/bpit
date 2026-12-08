@@ -35,6 +35,7 @@ class ExerciseEditorTest extends TestCase
                 'blocks' => [
                     ['type' => 'comparison', 'title' => 'Optionen', 'text' => "Option|Kosten\nA|10"],
                     ['type' => 'explanation', 'title' => 'Erläuterung', 'text' => 'Kriterien', 'html' => '<ul><li>Kriterien</li></ul>'],
+                    ['type' => 'diagram', 'title' => 'Vorgänger', 'text' => "flowchart TD\nA --> B", 'html' => '<p>Aufgabe B folgt auf A.</p>'],
                 ]],
             'links' => [
                 ['id' => $first, 'learning_role' => 'practice', 'learning_position' => 2],
@@ -60,6 +61,8 @@ class ExerciseEditorTest extends TestCase
             ->where('exercise.prompt_html', '<p><strong>Begründe</strong> deine Wahl.</p>')
             ->where('exercise.blocks.0.type', 'comparison')
             ->where('exercise.blocks.1.html', '<ul><li>Kriterien</li></ul>')
+            ->where('exercise.blocks.2.text', "flowchart TD\nA --> B")
+            ->where('exercise.blocks.2.html', '<p>Aufgabe B folgt auf A.</p>')
             ->where('goal.exercises.0.learning_role', 'practice'));
         $this->put("/learn/answers/{$plan}/{$exercise->id}?goal={$first}", ['answer' => 'Meine Wahl'])
             ->assertRedirect();
@@ -67,5 +70,17 @@ class ExerciseEditorTest extends TestCase
             ->where('goal.exercises.0.learning_role', 'assess')
             ->where('answer', 'Meine Wahl'));
         $this->assertSame(1, DB::table('learning_answers')->count());
+    }
+
+    public function test_diagram_rejects_configuration_directives(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]))->post('/admin/learning-content', [
+            'track' => null, 'exam_section' => 13, 'position' => 0, 'links' => [],
+            'content' => [
+                'title' => 'Abläufe planen', 'prompt' => 'Erkläre die Reihenfolge.',
+                'blocks' => [['type' => 'diagram', 'title' => 'Ablauf', 'text' => "flowchart TD\n%%{init: {}}%%\nA --> B"]],
+            ],
+        ])->assertSessionHasErrors('content.blocks.0.text');
+        $this->assertDatabaseCount('learning_exercises', 0);
     }
 }

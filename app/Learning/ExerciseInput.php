@@ -32,7 +32,7 @@ class ExerciseInput
             'content.criteria.*' => ['required', 'string', 'max:4000'],
             'content.blocks' => ['sometimes', 'array', 'list', 'max:24'],
             'content.blocks.*' => ['required', 'array:type,title,text,html'],
-            'content.blocks.*.type' => ['required', Rule::in(['case', 'explanation', 'comparison', 'timeline', 'task', 'rubric'])],
+            'content.blocks.*.type' => ['required', Rule::in(['case', 'explanation', 'comparison', 'diagram', 'timeline', 'task', 'rubric'])],
             'content.blocks.*.title' => ['required', 'string', 'max:120'],
             'content.blocks.*.text' => ['present', 'nullable', 'string', 'max:8000'],
             'content.blocks.*.html' => ['sometimes', 'nullable', 'string', 'max:32000'],
@@ -70,6 +70,17 @@ class ExerciseInput
         }
 
         foreach ($exercise['content']['blocks'] ?? [] as $index => $block) {
+            if ($block['type'] === 'diagram') {
+                $definition = trim($block['text'] ?? '');
+                if (str_contains($definition, '%%{')
+                    || ! preg_match('/\A(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|gantt)(?:\s|\z)/', $definition)) {
+                    throw ValidationException::withMessages([
+                        "content.blocks.$index.text" => 'Verwende eine unterstützte Mermaid-Definition ohne Konfigurationsanweisungen.',
+                    ]);
+                }
+                $exercise['content']['blocks'][$index]['text'] = $definition;
+            }
+
             if (isset($block['html'])) {
                 $exercise['content']['blocks'][$index]['html'] = $block['type'] === 'comparison'
                     ? null

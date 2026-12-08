@@ -37,10 +37,10 @@ class SaveLearningExercise extends Tool
                 'hint' => $schema->string(),
                 'criteria' => $schema->array()->items($schema->string()),
                 'blocks' => $schema->array()->items($schema->object([
-                    'type' => $schema->string()->enum(['case', 'explanation', 'comparison', 'timeline', 'task', 'rubric'])->required(),
+                    'type' => $schema->string()->enum(['case', 'explanation', 'comparison', 'diagram', 'timeline', 'task', 'rubric'])->required(),
                     'title' => $schema->string()->required(),
-                    'text' => $schema->string()->nullable()->required(),
-                    'html' => $schema->string()->nullable(),
+                    'text' => $schema->string()->nullable()->description('Beim Typ diagram die Mermaid-Definition ohne Direktiven oder Frontmatter.')->required(),
+                    'html' => $schema->string()->nullable()->description('Beim Typ diagram die beschreibende Textalternative als HTML.'),
                 ])),
                 'solution' => $schema->string(),
             ])->required(),
