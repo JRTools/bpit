@@ -94,15 +94,6 @@ const address = (key: string) => '/learn/path/' + props.path.id + '/' + key;
                 </details>
                 <RichTextContent v-else :html="step.intro" />
 
-                <section v-if="activeTask?.key === step.key && activeTask.children?.length" class="space-y-2 border-y py-4">
-                    <h2 class="font-semibold">Unteraufgaben</h2>
-                    <ol class="list-decimal space-y-1 pl-5">
-                        <li v-for="child in activeTask.children" :key="child.key">
-                            <Link :href="address(child.key)" class="underline underline-offset-4">{{ child.title }}</Link>
-                        </li>
-                    </ol>
-                </section>
-
                 <ExerciseDraft v-if="exercise && step.exercise_id" :key="step.key" :id="step.exercise_id"
                                :exercise="exercise" area="Lerneinheit" :saved-answer="answer" embedded
                                :answer-url="address(step.key) + '/answers/' + step.exercise_id">
