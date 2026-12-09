@@ -46,11 +46,22 @@ class SitePageTest extends TestCase
             ->where('siteMenu', fn ($menu) => collect($menu)->pluck('title')->all() === ['allgemein', 'startseite']));
 
         $this->actingAs($member)->get('/info/sammlung')->assertInertia(fn ($page) => $page
-            ->where('page.title', 'sammlung')->has('entries', 1)->where('entries.0.title', 'allgemein'));
+            ->where('page.title', 'sammlung')->has('entries', 1)->where('entries.0.title', 'allgemein')
+            ->where('siteMenu', function ($menu) {
+                $items = collect($menu);
+
+                return $items->pluck('title')->all() === ['sammlung', 'startseite']
+                    && $items->first()['children'] === [
+                        ['title' => 'Übersicht', 'href' => '/info/sammlung'],
+                        ['title' => 'allgemein', 'href' => '/info/allgemein'],
+                    ];
+            }));
         $this->get('/admin/site-pages/create')->assertForbidden();
 
         $this->actingAs($trainer)->get('/info/sammlung')->assertInertia(fn ($page) => $page
-            ->has('entries', 2)->where('entries.0.title', 'trainerinfo'));
+            ->has('entries', 2)->where('entries.0.title', 'trainerinfo')
+            ->where('siteMenu.0.children.1.title', 'trainerinfo')
+            ->where('siteMenu.0.children.2.title', 'allgemein'));
         $this->get('/info/admininfo')->assertNotFound();
         $this->actingAs($admin)->get('/info/admininfo')->assertOk();
     }

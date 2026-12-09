@@ -18,7 +18,7 @@ import {
 import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
 
-const page = usePage<{ canManageLearningContent: boolean; siteMenu: { title: string; href: string }[] }>();
+const page = usePage<{ canManageLearningContent: boolean; siteMenu: NavItem[] }>();
 const mainNavItems = computed<NavItem[]>(() => [
     {
         title: 'Dashboard',
