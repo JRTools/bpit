@@ -5,9 +5,12 @@ import ExerciseDraft from '@/components/ExerciseDraft.vue';
 import type { LearningExercise } from '@/components/ExerciseDraft.vue';
 import RichTextContent from '@/components/RichTextContent.vue';
 
+type OutlineEntry = { key: string; title: string };
+type OutlineTask = OutlineEntry & { children?: OutlineEntry[] };
+
 const props = defineProps<{
     path: { id: number; title: string; description: string | null };
-    sections: { title: string; steps: { key: string; title: string }[] }[];
+    sections: { title: string; steps: OutlineTask[] }[];
     step: { key: string; title: string; exercise_id: string | null; intro: string | null; transfer: string | null } | null;
     previous: string | null;
     next: string | null;
@@ -17,7 +20,10 @@ const props = defineProps<{
 
 defineOptions({ layout: { breadcrumbs: [{ title: 'Lernen', href: '/learn' }] } });
 const showOutline = ref(false);
-const activeSection = computed(() => props.sections.find(section => section.steps.some(entry => entry.key === props.step?.key)));
+const containsCurrent = (entry: OutlineTask) =>
+    entry.key === props.step?.key || entry.children?.some(child => child.key === props.step?.key);
+const activeSection = computed(() => props.sections.find(section => section.steps.some(containsCurrent)));
+const activeTask = computed(() => activeSection.value?.steps.find(containsCurrent));
 const address = (key: string) => '/learn/path/' + props.path.id + '/' + key;
 </script>
 
@@ -33,13 +39,24 @@ const address = (key: string) => '/learn/path/' + props.path.id + '/' + key;
                  :class="showOutline ? 'mt-3' : 'hidden'">
                 <Link href="/learn" class="text-sm underline">Alle Lernpfade</Link>
                 <details v-for="(section, index) in sections" :key="index"
-                         :open="section.steps.some(entry => entry.key === step?.key)" class="border-b pb-2">
+                         :open="section.steps.some(containsCurrent)" class="border-b pb-2">
                     <summary class="cursor-pointer py-2 text-sm font-medium">{{ section.title }}</summary>
                     <ol class="mt-2 space-y-1">
                         <li v-for="entry in section.steps" :key="entry.key">
                             <Link :href="address(entry.key)" @click="showOutline = false" :aria-current="entry.key === step?.key ? 'step' : undefined"
                                   class="block rounded p-2 text-sm hover:bg-muted"
                                   :class="{ 'bg-muted font-semibold': entry.key === step?.key }">{{ entry.title }}</Link>
+                            <details v-if="entry.children?.length" :open="containsCurrent(entry)" class="ml-2 border-l pl-2">
+                                <summary class="cursor-pointer rounded p-2 text-sm text-muted-foreground">Unteraufgaben</summary>
+                                <ol>
+                                    <li v-for="child in entry.children" :key="child.key">
+                                        <Link :href="address(child.key)" @click="showOutline = false"
+                                              :aria-current="child.key === step?.key ? 'step' : undefined"
+                                              class="block rounded p-2 text-sm hover:bg-muted"
+                                              :class="{ 'bg-muted font-semibold': child.key === step?.key }">{{ child.title }}</Link>
+                                    </li>
+                                </ol>
+                            </details>
                         </li>
                     </ol>
                 </details>
@@ -49,6 +66,7 @@ const address = (key: string) => '/learn/path/' + props.path.id + '/' + key;
             <header v-if="step" class="space-y-2">
                 <p class="text-sm text-muted-foreground">{{ path.title }}</p>
                 <p v-if="activeSection" class="text-sm font-medium">{{ activeSection.title }}</p>
+                <Link v-if="activeTask && activeTask.key !== step.key" :href="address(activeTask.key)" class="block text-sm underline">{{ activeTask.title }}</Link>
                 <h1 class="text-2xl leading-tight font-semibold sm:text-3xl">{{ step.title }}</h1>
             </header>
             <template v-if="step">
@@ -57,6 +75,15 @@ const address = (key: string) => '/learn/path/' + props.path.id + '/' + key;
                     <RichTextContent class="mt-2" :html="step.intro" />
                 </details>
                 <RichTextContent v-else :html="step.intro" />
+
+                <section v-if="activeTask?.key === step.key && activeTask.children?.length" class="space-y-2 border-y py-4">
+                    <h2 class="font-semibold">Unteraufgaben</h2>
+                    <ol class="list-decimal space-y-1 pl-5">
+                        <li v-for="child in activeTask.children" :key="child.key">
+                            <Link :href="address(child.key)" class="underline underline-offset-4">{{ child.title }}</Link>
+                        </li>
+                    </ol>
+                </section>
 
                 <ExerciseDraft v-if="exercise && step.exercise_id" :key="step.key" :id="step.exercise_id"
                                :exercise="exercise" area="Lerneinheit" :saved-answer="answer" embedded
