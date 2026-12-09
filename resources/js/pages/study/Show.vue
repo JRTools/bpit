@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
+import { ChevronRight } from '@lucide/vue';
 import ExerciseDraft from '@/components/ExerciseDraft.vue';
 import type { LearningExercise } from '@/components/ExerciseDraft.vue';
 import RichTextContent from '@/components/RichTextContent.vue';
@@ -24,6 +25,11 @@ const containsCurrent = (entry: OutlineTask) =>
     entry.key === props.step?.key || entry.children?.some(child => child.key === props.step?.key);
 const activeSection = computed(() => props.sections.find(section => section.steps.some(containsCurrent)));
 const activeTask = computed(() => activeSection.value?.steps.find(containsCurrent));
+const taskExpansion = ref<Record<string, boolean>>({});
+const isExpanded = (entry: OutlineTask) => taskExpansion.value[entry.key] ?? Boolean(containsCurrent(entry));
+watch(() => props.step?.key, () => {
+    if (activeTask.value) delete taskExpansion.value[activeTask.value.key];
+});
 const address = (key: string) => '/learn/path/' + props.path.id + '/' + key;
 </script>
 
@@ -43,11 +49,23 @@ const address = (key: string) => '/learn/path/' + props.path.id + '/' + key;
                     <summary class="cursor-pointer py-2 text-sm font-medium">{{ section.title }}</summary>
                     <ol class="mt-2 space-y-1">
                         <li v-for="entry in section.steps" :key="entry.key">
-                            <Link :href="address(entry.key)" @click="showOutline = false" :aria-current="entry.key === step?.key ? 'step' : undefined"
-                                  class="block rounded p-2 text-sm hover:bg-muted"
-                                  :class="{ 'bg-muted font-semibold': entry.key === step?.key }">{{ entry.title }}</Link>
-                            <details v-if="entry.children?.length" :open="containsCurrent(entry)" class="ml-2 border-l pl-2">
-                                <summary class="cursor-pointer rounded p-2 text-sm text-muted-foreground">Unteraufgaben</summary>
+                            <div class="flex items-start rounded hover:bg-muted"
+                                 :class="{ 'bg-muted font-semibold': entry.key === step?.key }">
+                                <button v-if="entry.children?.length" type="button"
+                                        class="grid size-9 shrink-0 place-items-center rounded"
+                                        :aria-label="'Unteraufgaben zu ' + entry.title"
+                                        :aria-expanded="isExpanded(entry)"
+                                        :aria-controls="'subtasks-' + entry.key"
+                                        @click="taskExpansion[entry.key] = !isExpanded(entry)">
+                                    <ChevronRight class="size-4" :class="{ 'rotate-90': isExpanded(entry) }" aria-hidden="true" />
+                                </button>
+                                <Link :href="address(entry.key)" @click="showOutline = false"
+                                      :aria-current="entry.key === step?.key ? 'step' : undefined"
+                                      class="min-w-0 flex-1 rounded p-2 text-sm"
+                                      :class="{ 'pl-0': entry.children?.length }">{{ entry.title }}</Link>
+                            </div>
+                            <div v-if="entry.children?.length" v-show="isExpanded(entry)"
+                                 :id="'subtasks-' + entry.key" class="ml-4 border-l pl-2">
                                 <ol>
                                     <li v-for="child in entry.children" :key="child.key">
                                         <Link :href="address(child.key)" @click="showOutline = false"
@@ -56,7 +74,7 @@ const address = (key: string) => '/learn/path/' + props.path.id + '/' + key;
                                               :class="{ 'bg-muted font-semibold': child.key === step?.key }">{{ child.title }}</Link>
                                     </li>
                                 </ol>
-                            </details>
+                            </div>
                         </li>
                     </ol>
                 </details>
