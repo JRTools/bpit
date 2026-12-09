@@ -21,6 +21,14 @@ class ManageStudyPath extends Tool
 
     public function schema(JsonSchema $schema): array
     {
+        $step = [
+            'key' => $schema->string()->description('Stabile UUID des Lernschritts.')->required(),
+            'title' => $schema->string()->required(),
+            'exercise_id' => $schema->string()->nullable()->description('ID einer vorhandenen Lerneinheit. Bei Textschritten weglassen.'),
+            'intro' => $schema->string()->nullable()->description('Einführender Text oder Übergang als HTML.'),
+            'transfer' => $schema->string()->nullable()->description('Transfer oder Ausblick als HTML.'),
+        ];
+
         return [
             'action' => $schema->string()->enum(self::ACTIONS)->required(),
             'id' => $schema->integer(),
@@ -31,11 +39,9 @@ class ManageStudyPath extends Tool
             'sections' => $schema->array()->items($schema->object([
                 'title' => $schema->string()->required(),
                 'steps' => $schema->array()->items($schema->object([
-                    'key' => $schema->string()->description('Stabile UUID des Lernschritts.')->required(),
-                    'title' => $schema->string()->required(),
-                    'exercise_id' => $schema->string()->nullable()->description('ID einer vorhandenen Lerneinheit. Bei Textschritten weglassen.'),
-                    'intro' => $schema->string()->nullable()->description('Einführender Text oder Übergang als HTML.'),
-                    'transfer' => $schema->string()->nullable()->description('Transfer oder Ausblick als HTML.'),
+                    ...$step,
+                    'children' => $schema->array()->items($schema->object($step))
+                        ->description('Optionale Unteraufgaben dieser Aufgabe in Lernreihenfolge.'),
                 ]))->required(),
             ])),
         ];
