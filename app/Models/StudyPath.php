@@ -20,6 +20,13 @@ class StudyPath extends Model
         return ['sections' => 'array', 'published' => 'boolean'];
     }
 
+    public static function orderedSteps(array $sections): array
+    {
+        return collect($sections)->pluck('steps')->collapse()
+            ->flatMap(fn (array $step) => [$step, ...($step['children'] ?? [])])
+            ->values()->all();
+    }
+
     public function scopeAvailableTo(Builder $query, User $user): void
     {
         $query->where('published', true)
