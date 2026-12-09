@@ -59,4 +59,47 @@ class StudyPathTest extends TestCase
         $this->get("$url/$task")->assertNotFound();
         $this->put("$url/$task/answers/migration", ['answer' => 'Gesperrt'])->assertNotFound();
     }
+
+    public function test_subtasks_keep_their_order_and_exercise_access_rules(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $learner = User::factory()->create(['specialization' => 'software']);
+        $published = LearningExercise::query()->forceCreate([
+            'id' => 'practice', 'position' => 80, 'exam_section' => 10, 'track' => 'software',
+            'published' => true, 'content' => ['title' => 'Übung', 'prompt' => 'Erkläre die Entscheidung.'],
+        ]);
+        $draft = LearningExercise::query()->forceCreate([
+            'id' => 'draft', 'position' => 81, 'exam_section' => 10, 'track' => 'software',
+            'published' => false, 'content' => ['title' => 'Entwurf', 'prompt' => 'Entwurf.'],
+        ]);
+        $task = (string) Str::uuid();
+        $child = (string) Str::uuid();
+        $hidden = (string) Str::uuid();
+        $input = [
+            'title' => 'Prüfungstraining', 'track' => null, 'published' => true,
+            'sections' => [['title' => 'Klausur', 'steps' => [
+                ['key' => $task, 'title' => 'Aufgabe', 'children' => [
+                    ['key' => $hidden, 'title' => 'Entwurf', 'exercise_id' => $draft->id],
+                    ['key' => $child, 'title' => 'Vorbereitung', 'exercise_id' => $published->id],
+                ]],
+            ]]],
+        ];
+
+        $this->actingAs($admin)->post('/admin/study-paths', $input)->assertSessionHasNoErrors()->assertRedirect();
+        $path = StudyPath::query()->sole();
+        $url = '/learn/path/'.$path->id;
+
+        $duplicate = $input;
+        $duplicate['sections'][0]['steps'][0]['children'][0]['key'] = $task;
+        $this->put('/admin/study-paths/'.$path->id, $duplicate)->assertSessionHasErrors('sections');
+
+        $this->actingAs($learner)->get("$url/$task")->assertInertia(fn ($page) => $page
+            ->where('next', $child)->has('sections.0.steps.0.children', 1)
+            ->where('sections.0.steps.0.children.0.key', $child));
+        $this->get("$url/$child")->assertInertia(fn ($page) => $page
+            ->where('previous', $task)->where('exercise.title', 'Übung'));
+        $this->put("$url/$child/answers/practice", ['answer' => 'Begründung'])->assertRedirect("$url/$child");
+        $this->get("$url/$hidden")->assertNotFound();
+        $this->put("$url/$hidden/answers/draft", ['answer' => 'Gesperrt'])->assertNotFound();
+    }
 }

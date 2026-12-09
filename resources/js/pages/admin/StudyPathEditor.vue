@@ -3,7 +3,8 @@ import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
 
-type Step = { key: string; title: string; exercise_id: string | null; intro: string | null; transfer: string | null };
+type StepContent = { key: string; title: string; exercise_id: string | null; intro: string | null; transfer: string | null };
+type Step = StepContent & { children?: StepContent[] };
 type Section = { title: string; steps: Step[] };
 type Path = { id: number; title: string; description: string | null; track: string | null; published: boolean; sections: Section[] };
 const props = defineProps<{
@@ -19,7 +20,7 @@ const form = useForm({
     description: props.path?.description ?? '',
     track: props.path?.track ?? null,
     published: props.path?.published ?? false,
-    sections: props.path?.sections.map(section => ({ ...section, steps: section.steps.map(step => ({ ...step })) })) ?? [],
+    sections: (props.path?.sections.map(section => ({ ...section, steps: section.steps.map(step => ({ ...step, children: step.children?.map(child => ({ ...child })) ?? [] })) })) ?? []) as Section[],
 });
 const active = ref<string | null>(null);
 const available = computed(() => props.exercises.filter(exercise => !form.track || !exercise.track || exercise.track === form.track));
@@ -31,13 +32,13 @@ function move<T>(items: T[], index: number, offset: number) {
     [items[index], items[target]] = [items[target], items[index]];
 }
 
-function addStep(section: Section) {
+function addStep(steps: StepContent[]) {
     const key = crypto.randomUUID();
-    section.steps.push({ key, title: '', exercise_id: null, intro: null, transfer: null });
+    steps.push({ key, title: '', exercise_id: null, intro: null, transfer: null });
     active.value = key;
 }
 
-function selectExercise(step: Step) {
+function selectExercise(step: StepContent) {
     if (!step.title && step.exercise_id) step.title = exerciseTitles.get(step.exercise_id) ?? '';
 }
 
@@ -82,36 +83,53 @@ function save() {
                 <ol class="space-y-3">
                     <li v-for="(step, stepIndex) in section.steps" :key="step.key" class="space-y-3 rounded-lg border p-3">
                         <div class="flex flex-wrap items-center gap-3 text-sm">
-                            <button type="button" class="mr-auto font-medium underline" :aria-expanded="active === step.key" @click="active = active === step.key ? null : step.key">{{ step.title || 'Neuer Lernschritt' }}</button>
+                            <button type="button" class="mr-auto font-medium underline" :aria-expanded="active === step.key" @click="active = active === step.key ? null : step.key">{{ step.title || 'Neue Aufgabe' }}</button>
                             <button type="button" class="underline disabled:opacity-40" :disabled="stepIndex === 0" @click="move(section.steps, stepIndex, -1)">Nach oben</button>
                             <button type="button" class="underline disabled:opacity-40" :disabled="stepIndex + 1 === section.steps.length" @click="move(section.steps, stepIndex, 1)">Nach unten</button>
                             <button type="button" class="underline" @click="section.steps.splice(stepIndex, 1)">Entfernen</button>
                         </div>
-                        <div v-if="active === step.key" class="grid gap-3">
-                            <label>Titel des Lernschritts
-                                <input v-model="step.title" required maxlength="255" class="block w-full rounded-md border bg-background p-2" />
-                            </label>
-                            <label>Vorhandene Lerneinheit
-                                <select v-model="step.exercise_id" class="block w-full rounded-md border bg-background p-2" @change="selectExercise(step)">
-                                    <option :value="null">Eigenständiger Textschritt</option>
-                                    <option v-if="step.exercise_id && !available.some(exercise => exercise.id === step.exercise_id)" :value="step.exercise_id">{{ exerciseTitles.get(step.exercise_id) ?? step.exercise_id }} · nicht verfügbar</option>
-                                    <option v-for="exercise in available" :key="exercise.id" :value="exercise.id">
-                                        {{ exercise.title }}{{ exercise.published ? '' : ' · Entwurf' }}
-                                    </option>
-                                </select>
-                            </label>
-                            <div>
-                                <p class="mb-1">Einführung oder Übergang</p>
-                                <RichTextEditor :model-value="step.intro ?? ''" label="Einführung oder Übergang" @update:model-value="step.intro = $event" />
+                        <template v-for="(entry, entryIndex) in [step, ...(step.children ?? [])]" :key="entry.key">
+                            <div v-if="entryIndex > 0" class="ml-3 flex flex-wrap items-center gap-3 border-l pl-3 text-sm">
+                                <button type="button" class="mr-auto font-medium underline"
+                                        :aria-expanded="active === entry.key"
+                                        @click="active = active === entry.key ? null : entry.key">
+                                    {{ entry.title || 'Neue Unteraufgabe' }}
+                                </button>
+                                <template v-if="step.children">
+                                    <button type="button" class="underline disabled:opacity-40" :disabled="entryIndex === 1" @click="move(step.children, entryIndex - 1, -1)">Nach oben</button>
+                                    <button type="button" class="underline disabled:opacity-40" :disabled="entryIndex === step.children.length" @click="move(step.children, entryIndex - 1, 1)">Nach unten</button>
+                                    <button type="button" class="underline" @click="step.children.splice(entryIndex - 1, 1)">Unteraufgabe entfernen</button>
+                                </template>
                             </div>
-                            <div>
-                                <p class="mb-1">Transfer und Ausblick</p>
-                                <RichTextEditor :model-value="step.transfer ?? ''" label="Transfer und Ausblick" @update:model-value="step.transfer = $event" />
+                            <div v-if="active === entry.key" class="grid gap-3">
+                                <label>Titel
+                                    <input v-model="entry.title" required maxlength="255" class="block w-full rounded-md border bg-background p-2" />
+                                </label>
+                                <label>Vorhandene Lerneinheit
+                                    <select v-model="entry.exercise_id" class="block w-full rounded-md border bg-background p-2" @change="selectExercise(entry)">
+                                        <option :value="null">Eigenständiger Textschritt</option>
+                                        <option v-if="entry.exercise_id && !available.some(exercise => exercise.id === entry.exercise_id)" :value="entry.exercise_id">{{ exerciseTitles.get(entry.exercise_id) ?? entry.exercise_id }} · nicht verfügbar</option>
+                                        <option v-for="exercise in available" :key="exercise.id" :value="exercise.id">
+                                            {{ exercise.title }}{{ exercise.published ? '' : ' · Entwurf' }}
+                                        </option>
+                                    </select>
+                                </label>
+                                <div>
+                                    <p class="mb-1">Einführung oder Übergang</p>
+                                    <RichTextEditor :model-value="entry.intro ?? ''" label="Einführung oder Übergang" @update:model-value="entry.intro = $event" />
+                                </div>
+                                <div>
+                                    <p class="mb-1">Transfer und Ausblick</p>
+                                    <RichTextEditor :model-value="entry.transfer ?? ''" label="Transfer und Ausblick" @update:model-value="entry.transfer = $event" />
+                                </div>
                             </div>
-                        </div>
+                        </template>
+                        <button type="button" class="rounded-md border px-3 py-2 text-sm disabled:opacity-40"
+                                :disabled="(step.children?.length ?? 0) >= 40"
+                                @click="addStep(step.children ??= [])">Unteraufgabe hinzufügen</button>
                     </li>
                 </ol>
-                <button type="button" class="rounded-md border px-3 py-2 disabled:opacity-40" :disabled="section.steps.length >= 40" @click="addStep(section)">Lernschritt hinzufügen</button>
+                <button type="button" class="rounded-md border px-3 py-2 disabled:opacity-40" :disabled="section.steps.length >= 40" @click="addStep(section.steps)">Aufgabe hinzufügen</button>
             </section>
             <button type="button" class="rounded-md border px-3 py-2 disabled:opacity-40" :disabled="form.sections.length >= 40" @click="form.sections.push({ title: '', steps: [] })">Abschnitt hinzufügen</button>
             <div class="space-y-3 rounded-xl border bg-card p-5">

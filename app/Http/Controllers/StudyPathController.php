@@ -29,18 +29,8 @@ class StudyPathController extends Controller
     public function show(Request $request, StudyPath $studyPath, ?string $step = null): Response
     {
         $this->authorizePath($request, $studyPath);
-        $ids = collect($studyPath->sections)->pluck('steps')->collapse()->pluck('exercise_id')->filter()->unique()->values();
-        $exercises = LearningExercise::query()->visibleForTrack($request->user()->specialization)
-            ->whereKey($ids->all())->get()->keyBy('id');
-
-        $sections = collect($studyPath->sections)->map(function (array $section) use ($exercises): array {
-            $section['steps'] = array_values(array_filter($section['steps'], fn (array $entry) => $entry['exercise_id'] === null
-                || $exercises->has($entry['exercise_id'])));
-
-            return $section;
-        })->filter(fn (array $section) => $section['steps'] !== [])->values();
-
-        $steps = $sections->pluck('steps')->collapse()->values();
+        [$sections, $exercises] = $this->visibleContent($request, $studyPath);
+        $steps = collect(StudyPath::orderedSteps($sections));
         $index = $step === null ? 0 : $steps->search(fn (array $entry) => $entry['key'] === $step);
         abort_if($index === false, 404);
         $current = $steps->get($index);
@@ -48,10 +38,17 @@ class StudyPathController extends Controller
 
         return Inertia::render('study/Show', [
             'path' => $studyPath->only('id', 'title', 'description'),
-            'sections' => $sections->map(fn (array $section) => [
+            'sections' => array_map(fn (array $section) => [
                 'title' => $section['title'],
-                'steps' => array_map(fn (array $entry) => ['key' => $entry['key'], 'title' => $entry['title']], $section['steps']),
-            ]),
+                'steps' => array_map(fn (array $entry) => [
+                    'key' => $entry['key'],
+                    'title' => $entry['title'],
+                    'children' => array_map(fn (array $child) => [
+                        'key' => $child['key'],
+                        'title' => $child['title'],
+                    ], $entry['children'] ?? []),
+                ], $section['steps']),
+            ], $sections),
             'step' => $current,
             'previous' => $steps->get($index - 1)['key'] ?? null,
             'next' => $steps->get($index + 1)['key'] ?? null,
@@ -64,13 +61,37 @@ class StudyPathController extends Controller
     public function saveAnswer(Request $request, StudyPath $studyPath, string $step, string $exercise): RedirectResponse
     {
         $this->authorizePath($request, $studyPath);
-        $entry = collect($studyPath->sections)->pluck('steps')->collapse()->firstWhere('key', $step);
+        [$sections] = $this->visibleContent($request, $studyPath);
+        $entry = collect(StudyPath::orderedSteps($sections))->firstWhere('key', $step);
         abort_unless($entry && $entry['exercise_id'] === $exercise, 404);
-        abort_unless(LearningExercise::query()->visibleForTrack($request->user()->specialization)->whereKey($exercise)->exists(), 404);
 
         LearningAnswers::save($request, $request->user(), $exercise);
 
         return to_route('study.show', [$studyPath, $step]);
+    }
+
+    private function visibleContent(Request $request, StudyPath $path): array
+    {
+        $ids = collect(StudyPath::orderedSteps($path->sections))->pluck('exercise_id')->filter()->unique()->values();
+        $exercises = LearningExercise::query()->visibleForTrack($request->user()->specialization)
+            ->whereKey($ids->all())->get()->keyBy('id');
+        $visible = fn (array $entry) => $entry['exercise_id'] === null || $exercises->has($entry['exercise_id']);
+
+        $sections = collect($path->sections)->map(function (array $section) use ($visible): array {
+            $section['steps'] = collect($section['steps'])->filter($visible)->map(function (array $entry) use ($visible): array {
+                if (isset($entry['children'])) {
+                    $entry['children'] = array_values(array_filter($entry['children'], $visible));
+                }
+
+                return $entry;
+            })->filter(fn (array $entry) => $entry['exercise_id'] !== null
+                || ! empty($entry['intro']) || ! empty($entry['transfer']) || ! empty($entry['children']))
+                ->values()->all();
+
+            return $section;
+        })->filter(fn (array $section) => $section['steps'] !== [])->values()->all();
+
+        return [$sections, $exercises];
     }
 
     private function authorizePath(Request $request, StudyPath $path): void
