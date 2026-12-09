@@ -79,7 +79,7 @@ function save() {
             </section>
             <section v-if="form.kind === 'collection'" class="space-y-3 rounded-xl border bg-card p-5">
                 <h2 class="text-lg font-semibold">Eingebundene Inhalte</h2>
-                <p class="text-sm text-muted-foreground">Besucher brauchen Zugriff auf diese Sammelseite und auf jeden eingebundenen Inhalt, den sie sehen.</p>
+                <p class="text-sm text-muted-foreground">Besucher brauchen Zugriff auf die Sammelseite und den jeweiligen Inhalt. Hat die Sammelseite eine Menübeschriftung, erscheinen eingebundene Seiten mit Menübeschriftung in ihrem Untermenü. Die Reihenfolge ergibt sich aus der Liste unten.</p>
                 <div class="flex flex-wrap gap-2">
                     <select v-model="pick" aria-label="Inhaltsseite auswählen" class="min-w-0 grow rounded-md border bg-background p-2">
                         <option :value="null">Inhaltsseite wählen</option>
