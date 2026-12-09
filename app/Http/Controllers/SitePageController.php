@@ -13,7 +13,16 @@ class SitePageController extends Controller
     {
         $page = SitePage::query()->visibleTo($request->user())->where('slug', 'startseite')->first();
 
-        return $page ? $this->render($request, $page) : Inertia::render('Welcome');
+        if ($page) {
+            return $this->render($request, $page);
+        }
+
+        $overview = SitePage::query()->visibleTo($request->user())
+            ->where('slug', 'startseiten-ueberblick')->where('kind', 'page')->first();
+
+        return Inertia::render('Welcome', [
+            'overview' => $overview?->only(['title', 'body', 'body_html']),
+        ]);
     }
 
     public function show(Request $request, string $slug): Response
